@@ -121,7 +121,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) = Alarms.scheduleNext(ctx)
 }
 
-/** 등교 출발: 끌 때까지 1분 동안 진동 */
+/** 등교 출발·기상: 끌 때까지 1분 동안 진동 */
 class AlarmActivity : Activity() {
     private val stop = Handler(Looper.getMainLooper())
 
@@ -144,10 +144,11 @@ class AlarmActivity : Activity() {
             this.text = text; textSize = 14f; gravity = Gravity.CENTER
             setTextColor(Color.parseColor("#ECEEF2")); setPadding(0, 8, 0, 20)
         })
+        val depart = title.startsWith("지금 출발")
         root.addView(Button(this).apply {
-            this.text = "출발했어요"
+            this.text = if (depart) "출발했어요" else "일어났어요"
             setOnClickListener {
-                getSharedPreferences("state", MODE_PRIVATE).edit()
+                if (depart) getSharedPreferences("state", MODE_PRIVATE).edit()
                     .putString("left", java.time.LocalDate.now().toString()).apply()
                 finish()
             }
