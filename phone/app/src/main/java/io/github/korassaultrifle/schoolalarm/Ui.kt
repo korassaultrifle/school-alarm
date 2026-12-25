@@ -1,5 +1,6 @@
 package io.github.korassaultrifle.schoolalarm
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -12,6 +13,25 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
+
+/** 이 앱 화면이 앞에 나와 있는 동안 front가 true */
+open class Screen : Activity() {
+    override fun onResume() {
+        super.onResume()
+        front = true
+    }
+
+    override fun onPause() {
+        front = false
+        super.onPause()
+    }
+
+    companion object {
+        @Volatile
+        var front = false
+            private set
+    }
+}
 
 val BOLD: Typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
 

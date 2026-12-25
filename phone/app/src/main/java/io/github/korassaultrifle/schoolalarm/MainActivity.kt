@@ -2,7 +2,6 @@ package io.github.korassaultrifle.schoolalarm
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -34,7 +33,7 @@ import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.util.Locale
 
-class MainActivity : Activity() {
+class MainActivity : Screen() {
     private val tick = Handler(Looper.getMainLooper())
     private lateinit var schedule: Schedule
     private var day: LocalDate = LocalDate.now()
@@ -53,9 +52,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Alarms.channels(this)
-        RefreshJob.ensure(this)
         schedule = Store.load(this)
-        Alarms.reschedule(this)
         build()
         if (savedInstanceState == null) {
             if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) askNotifications()
@@ -70,6 +67,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        keepAlarms()
         if (RingService.current != null) startActivity(Intent(this, AlarmActivity::class.java))
         if (day < LocalDate.now()) day = LocalDate.now()
         draw()
@@ -88,7 +86,14 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         tick.removeCallbacksAndMessages(null)
+        keepAlarms()
         super.onPause()
+    }
+
+    /** 앱을 강제 중지하면 폰이 걸어 둔 알람을 다 지워요. 그래서 열 때와 나갈 때마다 다시 걸어요 */
+    private fun keepAlarms() {
+        RefreshJob.ensure(this)
+        Alarms.reschedule(this)
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) = draw()
@@ -98,16 +103,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(28), dp(24), dp(40))
         }
-        date = label("", 17f, R.color.fg, bold = true)
-        col.addView(date)
-
         count = label("", 0f, R.color.go, bold = true).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 68f) // 글자 크게 설정을 써도 한 줄에 들어가게
             fontFeatureSettings = "tnum"
             includeFontPadding = false
             maxLines = 1
         }
-        col.addView(count, params(top = 28))
+        col.addView(count)
         until = label("", 17f, R.color.fg)
         col.addView(until, params(top = 6))
         again = button("", main = false) { Alarms.cancelLater(this); draw() }
@@ -118,8 +120,10 @@ class MainActivity : Activity() {
 
         days = LinearLayout(this)
         col.addView(days, params(top = 36, width = MATCH_PARENT))
+        date = label("", 17f, R.color.fg, bold = true)
+        col.addView(date, params(top = 20))
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(list, params(top = 12, width = MATCH_PARENT))
+        col.addView(list, params(top = 6, width = MATCH_PARENT))
         dayOff = button("", main = false) {
             Store.setDayOff(this, day, day !in Store.daysOff(this))
             Alarms.reschedule(this)
@@ -145,7 +149,7 @@ class MainActivity : Activity() {
     private fun draw() {
         val now = LocalDateTime.now()
         drawnMinute = System.currentTimeMillis() / 60_000
-        date.text = longDate(now.toLocalDate())
+        date.text = longDate(day)
         drawNext(now)
         drawSetup()
         drawDays(now.toLocalDate())
@@ -194,7 +198,6 @@ class MainActivity : Activity() {
             val on = d == day
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(0, dp(8), 0, dp(8))
                 isClickable = true
                 isFocusable = true

@@ -105,6 +105,12 @@ def awake():
     time.sleep(2)
 
 
+def down():
+    """목록을 아래로 내려요"""
+    sh("input swipe 500 1800 500 500 300")
+    time.sleep(2)
+
+
 def boot():
     adb("wait-for-device")
     for _ in range(120):
@@ -164,7 +170,10 @@ def day():
     check("월요일을 고를 수 있음", tap("12월 28일 월요일"))
     shot("04_월요일")
     seen = texts()
-    check("월요일 목록", all(any(x == t for t in seen) for x in ["07:00", "기상", "07:30", "출근 출발", "말씀 통독", "집 근력 운동", "잘 준비"]), seen)
+    down()
+    shot("04_월요일_아래")
+    seen += texts()
+    check("월요일 목록", all(any(x == t for t in seen) for x in ["07:00", "기상", "07:30", "출근 출발", "말씀 통독", "점심", "돌아갈 시간", "집 근력 운동", "잘 준비"]), seen)
     whens = scheduled()
     print("걸린 알람:", whens)
     check("알람이 미리 여러 개 걸림", len(whens) >= 20, len(whens))
@@ -195,6 +204,7 @@ def day():
     set_time("2026-12-28 07:05:40")
     wait(75)
     check("5분 뒤 다시 울림", ringing())
+    check("이 앱을 보는 중에도 알람 화면이 뜸", "AlarmActivity" in top(), top())
     shot("06_다시울림")
     check("일어났어요 누름", tap("일어났어요"))
     check("꺼짐", not ringing() and not service())
@@ -226,6 +236,7 @@ def day():
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(4)
     tap("1월 4일 월요일")
+    down()
     check("이날은 알바 쉬기 누름", tap("이날은 알바 쉬기"))
     shot("09_쉬는날")
     whens = scheduled()
@@ -237,12 +248,14 @@ def ignore():
     # 아무도 안 끄면 5분 뒤 멈췄다가 다시
     set_time("2026-12-29 06:50:00")
     ready()
-    set_time("2026-12-29 06:59:50")
-    wait(16)
-    check("화요일 07:00에도 울림", ringing())
-    wait(5 * 60 + 5)
-    check("5분 뒤 스스로 멈춤", not ringing())
+    sh("input keyevent KEYCODE_HOME")
+    set_time("2026-12-29 07:02:00")
+    wait(8)
+    check("시계가 07:00을 건너뛰어도 울림", ringing())
     wait(5 * 60)
+    check("5분 뒤 스스로 멈춤", not ringing())
+    set_time("2026-12-29 07:11:50")
+    wait(35)
     check("그 5분 뒤 다시 울림", ringing())
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(3)
@@ -260,7 +273,7 @@ def reboot():
     boot()
     wait(15)
     check("잠금 풀기 전에 알람이 다시 걸림", len(scheduled()) >= 20, scheduled()[:4])
-    sh("settings put global auto_time 0")
+    sh("settings put global auto_time 0; cmd alarm set-timezone Asia/Seoul")  # 재부팅하면 가상 폰 시간대가 처음으로 돌아가요
     set_time("2027-01-04 06:59:40")
     wait(35)
     check("잠금 풀기 전에도 07:00에 소리가 남", ringing())

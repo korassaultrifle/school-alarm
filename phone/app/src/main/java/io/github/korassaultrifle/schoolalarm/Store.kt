@@ -12,6 +12,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 const val TAG = "HaruAlarm"
 
@@ -59,6 +60,12 @@ object Store {
         }
     }
 
+    /** 마지막으로 울린 알람의 시각. 처음이거나, 시계를 뒤로 돌려서 앞날이 됐으면 null */
+    fun lastRung(ctx: Context, now: LocalDateTime): LocalDateTime? =
+        prefs(ctx).getString("rung", null)?.let { LocalDateTime.parse(it) }?.takeIf { it <= now.plusMinutes(1) }
+
+    fun setRung(ctx: Context, at: LocalDateTime) = prefs(ctx).edit().putString("rung", at.toString()).apply()
+
     fun daysOff(ctx: Context): Set<LocalDate> =
         prefs(ctx).getStringSet("off", emptySet())!!.map { LocalDate.parse(it) }.toSet()
 
@@ -69,11 +76,12 @@ object Store {
     }
 }
 
-/** 앱을 안 열어도 하루 두 번쯤 시간표를 확인해요 */
+/** 앱을 안 열어도 하루 두 번쯤 시간표를 확인하고 알람을 다시 걸어요 */
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
-            if (Store.refresh(this)) Alarms.reschedule(this)
+            Store.refresh(this)
+            Alarms.reschedule(this)
             jobFinished(params, false)
         }.start()
         return true

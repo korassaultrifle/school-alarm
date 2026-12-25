@@ -32,8 +32,10 @@ object Alarms {
     fun canExact(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-    fun reschedule(ctx: Context, after: LocalDateTime = LocalDateTime.now()) {
-        val events = Store.load(ctx).eventsAfter(after, Store.daysOff(ctx), COUNT)
+    fun reschedule(ctx: Context) {
+        val now = LocalDateTime.now()
+        val last = Store.lastRung(ctx, now) ?: now.also { Store.setRung(ctx, it) }
+        val events = Store.load(ctx).eventsAfter(ringFrom(last, now), Store.daysOff(ctx), COUNT)
         for (i in 0 until COUNT) {
             val ev = events.getOrNull(i)
             if (ev != null) set(ctx, FIRST + i, ev, 0) else cancel(ctx, FIRST + i)
@@ -42,7 +44,7 @@ object Alarms {
     }
 
     private fun set(ctx: Context, code: Int, ev: AlarmEvent, round: Int) {
-        val fire = Intent(ctx, AlarmReceiver::class.java).putEvent(ev).putExtra("round", round)
+        val fire = Intent(ctx, AlarmReceiver::class.java).putEvent(ev).putExtra("round", round).putExtra("again", code == SNOOZE)
         val pi = PendingIntent.getBroadcast(ctx, code, fire, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val at = ev.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val am = ctx.getSystemService(AlarmManager::class.java)
@@ -97,6 +99,7 @@ object Alarms {
     )
 
     fun soft(ctx: Context, ev: AlarmEvent) {
+        Log.i(TAG, "알림: ${ev.title} ${ev.at}")
         channels(ctx)
         post(ctx, SOFT_ID, NotificationCompat.Builder(ctx, SOFT)
             .setSmallIcon(R.drawable.ic_alarm)
@@ -153,10 +156,17 @@ fun Intent.event(): AlarmEvent? {
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val ev = intent.event() ?: return
-        Log.i(TAG, "울림: ${ev.title} ${ev.at}")
-        if (ev.loud) RingService.start(ctx, ev, intent.getIntExtra("round", 0)) else Alarms.soft(ctx, ev)
         val now = LocalDateTime.now()
-        Alarms.reschedule(ctx, if (ev.at > now) ev.at else now)
+        val planned = !intent.getBooleanExtra("again", false) // 시간표에 있는 알람인지, 다시 울리기인지
+        val last = Store.lastRung(ctx, now)
+        val done = planned && last != null && ev.at <= last
+        when {
+            done || ev.isLate(now) -> Log.i(TAG, "넘김: ${ev.title} ${ev.at}")
+            ev.loud -> RingService.start(ctx, ev, intent.getIntExtra("round", 0))
+            else -> Alarms.soft(ctx, ev)
+        }
+        if (planned && !done) Store.setRung(ctx, ev.at)
+        Alarms.reschedule(ctx)
     }
 }
 

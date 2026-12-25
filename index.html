@@ -38,17 +38,18 @@ section { margin-top: 44px; }
 .muted { color: var(--muted); font-size: 14px; }
 :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 
-.count { margin-top: 28px; font-size: 68px; font-weight: 700; line-height: 1; letter-spacing: -.02em; color: var(--go); white-space: nowrap; }
+.count { min-height: 1em; font-size: 68px; font-weight: 700; line-height: 1; letter-spacing: -.02em; color: var(--go); white-space: nowrap; }
 .count small { font-size: .42em; letter-spacing: 0; margin-right: .3em; }
 .until { margin-top: 10px; }
 
 .days { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 36px; }
-.days button { font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; padding: 8px 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.days button { font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; padding: 8px 0; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .days b { font-size: 20px; font-weight: 400; }
 .days [aria-pressed="true"] { color: var(--fg); }
 .days [aria-pressed="true"] b { font-weight: 700; color: var(--go); }
 
-.list { list-style: none; margin: 12px 0 0; padding: 0; }
+#day { margin-top: 20px; }
+.list { list-style: none; margin: 6px 0 0; padding: 0; }
 .list li { display: grid; grid-template-columns: 68px 1fr auto; align-items: center; padding-block: 9px; }
 .list .muted { display: block; }
 .list .loud { font-weight: 700; }
@@ -78,11 +79,11 @@ figure text { fill: var(--muted); font-size: 11px; }
 </head>
 <body>
 <main>
-  <h1 id="today"></h1>
   <div class="count" id="count"></div>
   <p class="until" id="until">시간표를 불러오는 중이에요.</p>
 
   <div class="days" id="days"></div>
+  <h1 id="day"></h1>
   <ul class="list" id="list"></ul>
 
   <section class="app">
@@ -114,6 +115,7 @@ const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toDate = s => new Date(s + "T00:00:00");
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const longDate = d => `${d.getMonth() + 1}월 ${d.getDate()}일 ${KO[d.getDay()]}요일`;
 const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const store = {
@@ -144,7 +146,6 @@ function nextAlarm(now) {
 
 function drawSchedule() {
   const now = new Date(), today = iso(now), nowM = now.getHours() * 60 + now.getMinutes();
-  $("today").textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 ${KO[now.getDay()]}요일`;
   if (!S) return;
 
   const next = nextAlarm(now);
@@ -163,9 +164,10 @@ function drawSchedule() {
   const day = picked || today;
   $("days").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
     const d = addDays(now, i);
-    return `<button type="button" data-day="${iso(d)}" aria-pressed="${iso(d) === day}" aria-label="${d.getMonth() + 1}월 ${d.getDate()}일 ${KO[d.getDay()]}요일">${KO[d.getDay()]}<b>${d.getDate()}</b></button>`;
+    return `<button type="button" data-day="${iso(d)}" aria-pressed="${iso(d) === day}" aria-label="${longDate(d)}">${KO[d.getDay()]}<b>${d.getDate()}</b></button>`;
   }).join("");
 
+  $("day").textContent = longDate(toDate(day));
   const items = itemsOn(toDate(day)), holiday = (S.holidays || {})[day];
   const rows = items.map(it => {
     const past = day === today && nowM >= mins(it.end);

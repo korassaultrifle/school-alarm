@@ -1,6 +1,5 @@
 package io.github.korassaultrifle.schoolalarm
 
-import android.app.Activity
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -60,7 +59,9 @@ class RingService : Service() {
         Alarms.cancelLater(this)
         Alarms.channels(this)
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0
-        ServiceCompat.startForeground(this, 10, notification(ev), type)
+        val front = Screen.front
+        ServiceCompat.startForeground(this, 10, notification(ev, quiet = front), type)
+        if (front) startActivity(Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         play()
         vibrate()
         AlarmActivity.refresh()
@@ -100,7 +101,7 @@ class RingService : Service() {
     private fun act(action: String, code: Int): PendingIntent =
         PendingIntent.getService(this, code, intent(this, action), PendingIntent.FLAG_IMMUTABLE)
 
-    private fun notification(ev: AlarmEvent) = PendingIntent.getActivity(
+    private fun notification(ev: AlarmEvent, quiet: Boolean) = PendingIntent.getActivity(
         this, 4,
         Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
         PendingIntent.FLAG_IMMUTABLE,
@@ -115,6 +116,7 @@ class RingService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
+            .setSilent(quiet) // 알람 화면이 바로 뜰 때는 위에 겹쳐 뜨지 않게
             .setContentIntent(screen)
             .setFullScreenIntent(screen, true)
             .setDeleteIntent(act(AGAIN, 7)) // 잠결에 밀어서 지우면 5분 뒤에 다시
@@ -179,6 +181,7 @@ class RingService : Service() {
         fun intent(ctx: Context, action: String): Intent = Intent(ctx, RingService::class.java).setAction(action)
 
         fun start(ctx: Context, ev: AlarmEvent, round: Int) {
+            Log.i(TAG, "울림: ${ev.title} ${ev.at}")
             // 서비스가 뜨기 전에 폰이 다시 잠들지 않게
             lock?.release()
             lock = ctx.applicationContext.getSystemService(PowerManager::class.java)
@@ -197,7 +200,7 @@ class RingService : Service() {
 }
 
 /** 울리는 동안 잠금 화면 위에 뜨는 화면 */
-class AlarmActivity : Activity() {
+class AlarmActivity : Screen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

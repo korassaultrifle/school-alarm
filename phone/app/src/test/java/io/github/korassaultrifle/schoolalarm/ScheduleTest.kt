@@ -76,6 +76,17 @@ class ScheduleTest {
         assertEquals(listOf("11:00 영어"), s.names("2027-01-02"))
     }
 
+    @Test fun `방금 지나간 알람은 다시 걸고, 울린 알람과 한참 지난 알람은 안 건다`() {
+        fun next(last: String, now: String) =
+            small().eventsAfter(ringFrom(LocalDateTime.parse(last), LocalDateTime.parse(now))).single().at.toString()
+        assertEquals("2026-12-28T07:00", next("2026-12-26T11:00", "2026-12-28T07:00:00.004")) // 막 걸리는 순간에 앱을 열어도
+        assertEquals("2026-12-28T07:05", next("2026-12-28T07:00", "2026-12-28T07:00:00.004"))
+        assertEquals("2026-12-29T07:00", next("2026-12-26T11:00", "2026-12-28T09:00"))
+        val ev = AlarmEvent(LocalDateTime.parse("2026-12-28T07:00"), "기상")
+        assertTrue(!ev.isLate(LocalDateTime.parse("2026-12-28T07:20")))
+        assertTrue(ev.isLate(LocalDateTime.parse("2026-12-28T20:00")))
+    }
+
     @Test fun `끝난 뒤에는 알람이 없다`() {
         val s = small()
         assertTrue(s.eventsAfter(LocalDateTime.parse("2027-01-11T00:00")).isEmpty())

@@ -39,6 +39,12 @@ data class AlarmEvent(
     val link: String = "",
 )
 
+/** 울릴 때를 한참 놓친 알람. 시계를 크게 바꾸면 지난 알람이 한꺼번에 와요 */
+fun AlarmEvent.isLate(now: LocalDateTime): Boolean = at < now.minusMinutes(30)
+
+/** 어느 시각 뒤부터 알람을 걸지. 5분 안에 지나갔는데 아직 안 울린 알람도 넣어서 바로 울리게 해요 */
+fun ringFrom(lastRung: LocalDateTime, now: LocalDateTime): LocalDateTime = maxOf(lastRung, now.minusMinutes(5))
+
 /** data/schedule.json 하나를 웹앱, 폰 앱, 캘린더 파일이 같이 써요 */
 class Schedule(
     val updated: String,
