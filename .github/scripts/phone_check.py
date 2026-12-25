@@ -39,8 +39,9 @@ def shot(name):
 
 def ui():
     for _ in range(4):
-        sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
-        text = sh("cat /sdcard/ui.xml")
+        # /sdcard는 재부팅 뒤 잠금을 풀기 전에는 못 써요
+        sh("rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml")
+        text = sh("cat /data/local/tmp/ui.xml")
         if text.lstrip().startswith("<?xml"):
             return ET.fromstring(text)
         time.sleep(2)
@@ -95,8 +96,22 @@ def scheduled():
     return sorted(found)
 
 
+def lit():
+    return "Awake" in sh("dumpsys power | grep mWakefulness=")
+
+
 def wait(seconds):
     time.sleep(seconds)
+
+
+def until(cond, seconds):
+    """조건이 맞을 때까지 기다려요. 가상 폰은 느릴 때가 있어요"""
+    end = time.time() + seconds
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(1)
+    return cond()
 
 
 def awake():
@@ -182,13 +197,15 @@ def day():
     # 07:00 기상: 화면 끄고, 깊은 절전 상태에서
     set_time("2026-12-28 06:59:30")
     wait(2)
-    sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
-    wait(2)
+    sh("dumpsys battery unplug")
+    wait(3)
+    sh("input keyevent KEYCODE_SLEEP")
+    check("화면이 꺼짐", until(lambda: not lit(), 5))
     print(sh("dumpsys deviceidle force-idle").strip())
-    wait(38)
-    check("07:00 소리가 남", ringing())
-    check("07:00 화면이 켜짐", "Awake" in sh("dumpsys power | grep mWakefulness="))
-    check("07:00 알람 화면이 뜸", "AlarmActivity" in top(), top())
+    check("07:00 소리가 남", until(ringing, 60))
+    check("07:00 화면이 켜짐", until(lit, 10))
+    check("07:00 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
+    wait(2)
     shot("05_기상")
     sh("input keyevent KEYCODE_BACK")
     wait(2)
@@ -199,12 +216,11 @@ def day():
 
     # ── 07:05 체중(알림 한 번)과 다시 울리는 기상
     set_time("2026-12-28 07:04:50")
-    wait(16)
-    check("07:05 체중 알림", "체중 재기" in notes())
+    check("07:05 체중 알림", until(lambda: "체중 재기" in notes(), 40))
     set_time("2026-12-28 07:05:40")
-    wait(75)
-    check("5분 뒤 다시 울림", ringing())
-    check("이 앱을 보는 중에도 알람 화면이 뜸", "AlarmActivity" in top(), top())
+    check("5분 뒤 다시 울림", until(ringing, 90))
+    check("이 앱을 보는 중에도 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
+    wait(2)
     shot("06_다시울림")
     check("일어났어요 누름", tap("일어났어요"))
     check("꺼짐", not ringing() and not service())
@@ -214,8 +230,8 @@ def day():
     sh("am start -W -a android.settings.SETTINGS")
     wait(2)
     set_time("2026-12-28 07:29:48")
-    wait(17)
-    check("07:30 폰을 쓰는 중에도 소리가 남", ringing())
+    check("07:30 폰을 쓰는 중에도 소리가 남", until(ringing, 45))
+    wait(2)
     shot("07_출발_폰쓰는중")
     sh("cmd statusbar expand-notifications")
     wait(2)
@@ -250,13 +266,11 @@ def ignore():
     ready()
     sh("input keyevent KEYCODE_HOME")
     set_time("2026-12-29 07:02:00")
-    wait(8)
-    check("시계가 07:00을 건너뛰어도 울림", ringing())
-    wait(5 * 60)
-    check("5분 뒤 스스로 멈춤", not ringing())
+    check("시계가 07:00을 건너뛰어도 울림", until(ringing, 60))
+    start = time.time()
+    check("5분 뒤 스스로 멈춤", until(lambda: not ringing(), 330) and time.time() - start > 270, time.time() - start)
     set_time("2026-12-29 07:11:50")
-    wait(35)
-    check("그 5분 뒤 다시 울림", ringing())
+    check("그 5분 뒤 다시 울림", until(ringing, 120))
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(3)
     check("앱을 열면 알람 화면으로", "AlarmActivity" in top(), top())
@@ -268,6 +282,8 @@ def reboot():
     set_time("2027-01-03 22:00:00")
     ready()
     sh("locksettings set-pin 1234")
+    wait(20)  # 폰이 앱을 연 적이 있다고 저장할 때까지. 안 그러면 재부팅 뒤 신호를 안 줘요
+    print(sh(f"dumpsys package {PKG} | grep -m1 stopped=").strip())
     adb("reboot")
     time.sleep(15)
     boot()
@@ -275,15 +291,15 @@ def reboot():
     check("잠금 풀기 전에 알람이 다시 걸림", len(scheduled()) >= 20, scheduled()[:4])
     sh("settings put global auto_time 0; cmd alarm set-timezone Asia/Seoul")  # 재부팅하면 가상 폰 시간대가 처음으로 돌아가요
     set_time("2027-01-04 06:59:40")
-    wait(35)
-    check("잠금 풀기 전에도 07:00에 소리가 남", ringing())
-    check("잠금 화면 위에 알람 화면이 뜸", "AlarmActivity" in top(), top())
+    check("잠금 풀기 전에도 07:00에 소리가 남", until(ringing, 60))
+    check("잠금 화면 위에 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
+    wait(2)
     shot("10_재부팅뒤_잠금")
     check("잠금을 안 풀고도 끌 수 있음", tap("일어났어요") and not ringing())
 
 
 {"day": day, "ignore": ignore, "reboot": reboot}[PART]()
 
-print("\n로그\n" + "\n".join(x for x in adb("logcat", "-d", "-s", "HaruAlarm:*", "AndroidRuntime:E").splitlines()[-60:]))
+print("\n로그\n" + "\n".join(x for x in adb("logcat", "-d", "-s", "HaruAlarm:*", "AndroidRuntime:E").splitlines()[-300:]))
 print("\n실패:", failed or "없음")
 sys.exit(1 if failed else 0)

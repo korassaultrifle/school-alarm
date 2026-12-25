@@ -1,5 +1,6 @@
 package io.github.korassaultrifle.schoolalarm
 
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -59,14 +60,22 @@ class RingService : Service() {
         Alarms.cancelLater(this)
         Alarms.channels(this)
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0
-        val front = Screen.front
-        ServiceCompat.startForeground(this, 10, notification(ev, quiet = front), type)
-        if (front) startActivity(Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val watching = watching()
+        ServiceCompat.startForeground(this, 10, notification(ev, quiet = watching), type)
+        if (watching) startActivity(Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         play()
         vibrate()
         AlarmActivity.refresh()
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed(::giveUp, RING_MS)
+    }
+
+    /** 이 앱을 보고 있는 중인지. 화면이 꺼졌거나 잠겨 있으면 아니에요. 그때는 알림이 화면을 켜요 */
+    private fun watching(): Boolean {
+        val lit = getSystemService(PowerManager::class.java).isInteractive
+        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        Log.i(TAG, "앱이 앞에: ${Screen.front}, 화면 켜짐: $lit, 잠김: $locked")
+        return Screen.front && lit && !locked
     }
 
     private fun giveUp() {
