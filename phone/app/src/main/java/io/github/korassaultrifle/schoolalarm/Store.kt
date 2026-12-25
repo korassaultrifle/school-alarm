@@ -1,0 +1,97 @@
+package io.github.korassaultrifle.schoolalarm
+
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import android.content.SharedPreferences
+import android.util.Log
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.LocalDate
+
+const val TAG = "HaruAlarm"
+
+/** 시간표와 쉬는 날. 폰이 밤에 재부팅돼도 잠금을 풀기 전에 읽을 수 있는 자리에 둬요 */
+object Store {
+    private const val SCHEDULE_URL = "https://korassaultrifle.github.io/school-alarm/data/schedule.json"
+    private const val FILE = "schedule.json"
+
+    private fun early(ctx: Context): Context = ctx.createDeviceProtectedStorageContext()
+    private fun file(ctx: Context) = File(early(ctx).filesDir, FILE)
+    fun prefs(ctx: Context): SharedPreferences = early(ctx).getSharedPreferences("state", Context.MODE_PRIVATE)
+
+    /** 받아 둔 것과 앱에 든 것 중 새것 */
+    fun load(ctx: Context): Schedule {
+        val bundled = Schedule.parse(ctx.assets.open(FILE).bufferedReader().use { it.readText() })
+        val saved = runCatching { Schedule.parse(file(ctx).readText()) }.getOrNull()
+        return if (saved != null && saved.updated >= bundled.updated) saved else bundled
+    }
+
+    /** 인터넷에서 시간표를 다시 받아요. 바뀌었으면 true. 못 받거나 깨졌으면 쓰던 걸 그대로 써요 */
+    fun refresh(ctx: Context): Boolean {
+        val text = try {
+            download().also { Schedule.parse(it) }
+        } catch (e: Exception) {
+            Log.w(TAG, "시간표를 새로 받지 못함: $e")
+            return false
+        }
+        val f = file(ctx)
+        if (f.exists() && f.readText() == text) return false
+        val tmp = File(f.path + ".tmp")
+        tmp.writeText(text)
+        Log.i(TAG, "새 시간표를 받음")
+        return tmp.renameTo(f)
+    }
+
+    private fun download(): String {
+        val c = URL(SCHEDULE_URL).openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000
+        c.readTimeout = 10_000
+        try {
+            check(c.responseCode == 200) { "HTTP ${c.responseCode}" }
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    fun daysOff(ctx: Context): Set<LocalDate> =
+        prefs(ctx).getStringSet("off", emptySet())!!.map { LocalDate.parse(it) }.toSet()
+
+    fun setDayOff(ctx: Context, d: LocalDate, off: Boolean) {
+        val today = LocalDate.now()
+        val kept = daysOff(ctx).filter { it >= today && it != d }.map { it.toString() }.toSet()
+        prefs(ctx).edit().putStringSet("off", if (off) kept + d.toString() else kept).apply()
+    }
+}
+
+/** 앱을 안 열어도 하루 두 번쯤 시간표를 확인해요 */
+class RefreshJob : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        Thread {
+            if (Store.refresh(this)) Alarms.reschedule(this)
+            jobFinished(params, false)
+        }.start()
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters) = true
+
+    companion object {
+        fun ensure(ctx: Context) {
+            val js = ctx.getSystemService(JobScheduler::class.java)
+            if (js.getPendingJob(1) != null) return
+            js.schedule(
+                JobInfo.Builder(1, ComponentName(ctx, RefreshJob::class.java))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(12 * 60 * 60_000L)
+                    .setPersisted(true)
+                    .build()
+            )
+        }
+    }
+}

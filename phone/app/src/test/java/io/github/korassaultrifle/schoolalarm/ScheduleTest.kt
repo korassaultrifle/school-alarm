@@ -1,0 +1,113 @@
+package io.github.korassaultrifle.schoolalarm
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** 실제 data/schedule.json이 앱에서 읽히는지, 시간표 규칙이 맞는지 */
+class ScheduleTest {
+    private val real = Schedule.parse(File("../../data/schedule.json").readText())
+
+    private fun small(extra: String = "") = Schedule.parse(
+        """{ "updated": "2026-12-25", "from": "2026-12-26", "until": "2027-01-10",
+             "holidays": { "2027-01-01": "새해 첫날" },
+             "items": [
+               { "name": "기상", "days": "월화수목금", "start": "07:00", "end": "07:05", "ring": "loud", "button": "일어났어요", "work": true },
+               { "name": "체중", "days": "월화수목금", "start": "07:05", "end": "07:10", "work": true },
+               { "name": "알바", "days": "월화수목금", "start": "09:00", "end": "18:00", "ring": "none", "work": true },
+               { "name": "영어", "days": "토", "start": "11:00", "end": "12:00" } $extra ] }"""
+    )
+
+    private fun Schedule.names(d: String, off: Set<LocalDate> = emptySet()) =
+        itemsOn(LocalDate.parse(d), off).map { "${hhmm(it.start)} ${it.name}" }
+
+    @Test fun `진짜 시간표를 읽고 끝까지 알람을 셀 수 있다`() {
+        val all = real.eventsAfter(LocalDateTime.of(2020, 1, 1, 0, 0), limit = 100_000)
+        assertTrue(all.isNotEmpty())
+        assertEquals(all.sortedBy { it.at }, all)
+        assertEquals(all.size, all.map { it.at }.toSet().size)
+    }
+
+    @Test fun `시작 전에는 첫 일정이 다음 알람`() {
+        val ev = small().eventsAfter(LocalDateTime.parse("2026-12-25T12:00")).single()
+        assertEquals(LocalDateTime.parse("2026-12-26T11:00"), ev.at)
+        assertEquals("영어", ev.title)
+    }
+
+    @Test fun `출근하는 날`() {
+        val s = small()
+        assertEquals(listOf("07:00 기상", "07:05 체중", "09:00 알바"), s.names("2026-12-28"))
+        val evs = s.eventsAfter(LocalDateTime.parse("2026-12-28T06:59:59"), limit = 3)
+        assertEquals(listOf("기상", "체중", "기상"), evs.map { it.title }) // 알바는 목록에만
+        assertEquals(listOf(true, false, true), evs.map { it.loud })
+        assertEquals("일어났어요", evs[0].button)
+    }
+
+    @Test fun `울린 시각 뒤에는 그다음 알람`() {
+        val ev = small().eventsAfter(LocalDateTime.parse("2026-12-28T07:00")).single()
+        assertEquals("체중", ev.title)
+    }
+
+    @Test fun `공휴일과 쉬는 날에는 출근 알람이 없다`() {
+        val s = small()
+        assertEquals(emptyList<String>(), s.names("2027-01-01"))
+        assertEquals("새해 첫날", s.holiday(LocalDate.parse("2027-01-01")))
+        val off = setOf(LocalDate.parse("2026-12-29"))
+        assertEquals(emptyList<String>(), s.names("2026-12-29", off))
+        val next = s.eventsAfter(LocalDateTime.parse("2026-12-28T12:00"), off).single()
+        assertEquals(LocalDateTime.parse("2026-12-30T07:00"), next.at)
+        assertTrue(s.worksOn(LocalDate.parse("2026-12-29")))
+        assertTrue(!s.worksOn(LocalDate.parse("2027-01-01")))
+        assertTrue(!s.worksOn(LocalDate.parse("2026-12-26")))
+    }
+
+    @Test fun `하루만 있는 일정, 빠지는 날, 같은 시각 합치기`() {
+        val s = small(""", { "name": "면접", "on": "2027-01-20", "start": "14:00", "end": "15:00", "ring": "loud" },
+            { "name": "일본어", "note": "단어", "days": "토", "start": "11:00", "end": "12:00", "skip": ["2027-01-02"] }""")
+        assertEquals(listOf("14:00 면접"), s.names("2027-01-20")) // until 뒤여도
+        assertEquals(LocalDateTime.parse("2027-01-20T14:00"), s.eventsAfter(LocalDateTime.parse("2027-01-10T12:00")).single().at)
+        assertEquals("영어, 일본어", s.eventsAfter(LocalDateTime.parse("2026-12-26T00:00")).single().title)
+        assertEquals(listOf("11:00 영어"), s.names("2027-01-02"))
+    }
+
+    @Test fun `끝난 뒤에는 알람이 없다`() {
+        val s = small()
+        assertTrue(s.eventsAfter(LocalDateTime.parse("2027-01-11T00:00")).isEmpty())
+        assertNull(s.holiday(LocalDate.parse("2027-01-11")))
+    }
+
+    @Test fun `깨진 시간표는 받아들이지 않는다`() {
+        val ok = """{ "from": "2026-12-26", "until": "2027-01-10", "items": [ITEM] }"""
+        for (bad in listOf(
+            "", """{ "name": "x", "days": "월", "start": "7시", "end": "08:00" }""",
+            """{ "name": "x", "days": "Mon", "start": "07:00", "end": "08:00" }""",
+            """{ "name": "x", "start": "07:00", "end": "08:00" }""",
+            """{ "name": "x", "days": "월", "start": "07:00", "end": "08:00", "ring": "크게" }""",
+        )) assertThrows(bad, Exception::class.java) { Schedule.parse(ok.replace("ITEM", bad)) }
+        assertThrows(Exception::class.java) { Schedule.parse("<html>404</html>") }
+    }
+
+    @Test fun `지금 시간표가 정한 대로인지`() {
+        fun loud(d: String) = real.itemsOn(LocalDate.parse(d)).filter { it.ring == Ring.LOUD }.map { "${hhmm(it.start)} ${it.name}" }
+        fun rings(d: String) = real.itemsOn(LocalDate.parse(d)).filter { it.ring != Ring.NONE }.map { hhmm(it.start) }
+        if (real.updated != "2026-12-25") return // 시간표를 바꾸면 이 검사는 건너뛰어요
+        val workday = listOf("07:00", "07:05", "07:30", "07:40", "18:10", "20:10", "22:20", "23:30")
+        var d = LocalDate.parse("2026-12-28")
+        while (d <= real.until) {
+            val s = d.toString()
+            when {
+                s in listOf("2027-01-01", "2027-02-08", "2027-02-09") -> assertEquals(s, emptyList<String>(), rings(s))
+                d.dayOfWeek == DayOfWeek.SATURDAY -> { assertEquals(s, listOf("11:00", "14:30"), rings(s)); assertTrue(loud(s).isEmpty()) }
+                d.dayOfWeek == DayOfWeek.SUNDAY -> { assertEquals(s, listOf("10:00", "16:00"), rings(s)); assertEquals(listOf("10:00 기상"), loud(s)) }
+                else -> { assertEquals(s, workday, rings(s)); assertEquals(listOf("07:00 기상", "07:30 출근 출발"), loud(s)) }
+            }
+            d = d.plusDays(1)
+        }
+    }
+}

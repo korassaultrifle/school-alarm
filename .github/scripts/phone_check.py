@@ -1,0 +1,249 @@
+"""가상 폰의 시계를 돌려 가며 알람이 울리는지 확인하고 화면을 shots/에 남겨요."""
+import datetime
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PKG = "io.github.korassaultrifle.schoolalarm"
+KST = datetime.timezone(datetime.timedelta(hours=9))
+os.makedirs("shots", exist_ok=True)
+failed = []
+
+
+def adb(*args, raw=False, timeout=120):
+    out = subprocess.run(["adb", *args], capture_output=True, timeout=timeout).stdout
+    return out if raw else out.decode("utf-8", "replace")
+
+
+def sh(cmd):
+    return adb("shell", cmd)
+
+
+def set_time(text):
+    t = datetime.datetime.strptime(text, "%Y-%m-%d %H:%M:%S").replace(tzinfo=KST)
+    sh(f"cmd alarm set-time {int(t.timestamp() * 1000)}")
+    print("-- 시계:", sh("date").strip(), flush=True)
+
+
+def shot(name):
+    with open(f"shots/{name}.png", "wb") as f:
+        f.write(adb("exec-out", "screencap", "-p", raw=True))
+
+
+def ui():
+    for _ in range(4):
+        sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
+        text = sh("cat /sdcard/ui.xml")
+        if text.lstrip().startswith("<?xml"):
+            return ET.fromstring(text)
+        time.sleep(2)
+    return ET.Element("empty")
+
+
+def texts():
+    return [n.get("text") for n in ui().iter("node") if n.get("text")]
+
+
+def tap(text, part=False):
+    for n in ui().iter("node"):
+        t = n.get("text") or n.get("content-desc") or ""
+        if t == text or (part and text in t):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+            time.sleep(2)
+            return True
+    print("   못 찾은 버튼:", text, "| 화면 글자:", texts())
+    return False
+
+
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name + (f"  [{detail}]" if detail and not ok else ""), flush=True)
+    if not ok:
+        failed.append(name)
+
+
+def ringing():
+    """알람 소리가 나는 중인지 (알람 용도로 재생 중인 플레이어가 있는지)"""
+    return any("USAGE_ALARM" in line and "state:started" in line for line in sh("dumpsys audio").splitlines())
+
+
+def service():
+    return "RingService" in sh(f"dumpsys activity services {PKG}")
+
+
+def top():
+    return "\n".join(x for x in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in x)
+
+
+def notes():
+    return sh("dumpsys notification --noredact")
+
+
+def scheduled():
+    """걸려 있는 알람 시각 목록 (KST)"""
+    out = sh("dumpsys alarm")
+    found = set()
+    for m in re.finditer(r"tag=\*walarm\*:%s/\.AlarmReceiver.*?origWhen=(\S+ \S+)" % re.escape(PKG), out, re.S):
+        found.add(m.group(1)[:19])
+    return sorted(found)
+
+
+def wait(seconds):
+    time.sleep(seconds)
+
+
+def awake():
+    sh("input keyevent KEYCODE_WAKEUP")
+    sh("wm dismiss-keyguard")
+    time.sleep(2)
+
+
+def boot():
+    adb("wait-for-device")
+    for _ in range(120):
+        if sh("getprop sys.boot_completed").strip() == "1":
+            break
+        time.sleep(2)
+    adb("root")
+    time.sleep(4)
+    adb("wait-for-device")
+
+
+# ── 준비
+boot()
+sh("settings put global auto_time 0; settings put global auto_time_zone 0; settings put system time_12_24 24")
+sh("cmd alarm set-timezone Asia/Seoul")
+sh("settings put secure immersive_mode_confirmations confirmed")
+print("안드로이드", sh("getprop ro.build.version.release").strip(), "API", sh("getprop ro.build.version.sdk").strip())
+print(adb("install", "-r", "school-alarm-phone.apk"))
+
+# ── 처음 열었을 때
+set_time("2026-12-25 13:00:00")
+awake()
+sh(f"am start -W -n {PKG}/.MainActivity")
+wait(5)
+shot("01_첫실행_권한")
+sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+sh("input keyevent KEYCODE_BACK")
+wait(1)
+sh(f"am force-stop {PKG}")
+sh(f"am start -W -n {PKG}/.MainActivity")
+wait(6)
+shot("02_설정할것")
+seen = texts()
+check("다음 알람은 내일 영어", any("내일 11:00 영어" in t for t in seen), seen)
+check("배터리 설정 안내가 보임", any("배터리" in t for t in seen), seen)
+sh(f"dumpsys deviceidle whitelist +{PKG}")
+sh("cmd media_session volume --stream 4 --set 6")
+sh("input keyevent KEYCODE_HOME")
+wait(2)
+sh(f"am start -W -n {PKG}/.MainActivity")
+wait(4)
+shot("03_금요일")
+seen = texts()
+check("설정이 끝나면 안내가 사라짐", not any("켜 주세요" in t for t in seen), seen)
+check("월요일을 고를 수 있음", tap("12월 28일 월요일"))
+shot("04_월요일")
+seen = texts()
+check("월요일 목록", all(any(x == t for t in seen) for x in ["07:00", "기상", "07:30", "출근 출발", "말씀 통독", "집 근력 운동", "잘 준비"]), seen)
+whens = scheduled()
+print("걸린 알람:", whens)
+check("알람이 미리 여러 개 걸림", len(whens) >= 20, len(whens))
+check("화면이 꺼진 뒤에도 정각에", "2026-12-28 07:00:00" in whens and "2026-12-28 07:30:00" in whens, whens)
+
+# ── 07:00 기상: 화면 끄고, 깊은 절전 상태에서
+set_time("2026-12-28 06:59:30")
+wait(2)
+sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
+wait(2)
+print(sh("dumpsys deviceidle force-idle").strip())
+wait(38)
+check("07:00 소리가 남", ringing())
+check("07:00 화면이 켜짐", "Awake" in sh("dumpsys power | grep mWakefulness="))
+check("07:00 알람 화면이 뜸", "AlarmActivity" in top(), top())
+shot("05_기상")
+sh("input keyevent KEYCODE_BACK")
+wait(2)
+check("뒤로 가기로는 안 꺼짐", ringing())
+check("5분 뒤 다시 누름", tap("5분 뒤 다시 울리기"))
+check("누르면 조용해짐", not ringing() and not service())
+sh("dumpsys deviceidle unforce; dumpsys battery reset")
+
+# ── 07:05 체중(알림 한 번)과 다시 울리는 기상
+set_time("2026-12-28 07:04:50")
+wait(16)
+check("07:05 체중 알림", "체중 재기" in notes())
+set_time("2026-12-28 07:05:40")
+wait(75)
+check("5분 뒤 다시 울림", ringing())
+shot("06_다시울림")
+check("일어났어요 누름", tap("일어났어요"))
+check("꺼짐", not ringing() and not service())
+
+# ── 07:30 출발: 폰을 쓰는 중에
+awake()
+sh("am start -W -a android.settings.SETTINGS")
+wait(2)
+set_time("2026-12-28 07:29:48")
+wait(17)
+check("07:30 폰을 쓰는 중에도 소리가 남", ringing())
+shot("07_출발_폰쓰는중")
+sh("cmd statusbar expand-notifications")
+wait(2)
+shot("08_알림창")
+check("알림창에서 출발했어요 누름", tap("출발했어요"))
+check("꺼짐 (알림창)", not ringing() and not service())
+sh("cmd statusbar collapse")
+
+# ── 아무도 안 끄면 5분 뒤 멈췄다가 다시
+set_time("2026-12-29 06:59:50")
+wait(16)
+check("화요일 07:00에도 울림", ringing())
+wait(5 * 60 + 5)
+check("5분 뒤 스스로 멈춤", not ringing())
+wait(5 * 60)
+check("그 5분 뒤 다시 울림", ringing())
+sh(f"am start -W -n {PKG}/.MainActivity")
+wait(3)
+check("앱을 열면 알람 화면으로", "AlarmActivity" in top(), top())
+check("일어났어요 누름 (앱에서)", tap("일어났어요"))
+
+# ── 공휴일
+set_time("2027-01-01 06:59:50")
+wait(16)
+check("1월 1일에는 안 울림", not ringing())
+print("새해 다음 알람:", scheduled()[:3])
+
+# ── 이날은 알바 쉬기
+set_time("2027-01-03 20:00:00")
+awake()
+sh(f"am start -W -n {PKG}/.MainActivity")
+wait(4)
+tap("1월 4일 월요일")
+check("이날은 알바 쉬기 누름", tap("이날은 알바 쉬기"))
+shot("09_쉬는날")
+whens = scheduled()
+check("쉬는 날 알람이 빠짐", not any(w.startswith("2027-01-04") for w in whens) and "2027-01-05 07:00:00" in whens, whens[:4])
+check("되돌리기", tap("다시 출근하는 날로 바꾸기") and "2027-01-04 07:00:00" in scheduled(), scheduled()[:4])
+
+# ── 밤에 재부팅되고 잠금을 안 푼 채로 아침
+sh("locksettings set-pin 1234")
+adb("reboot")
+time.sleep(15)
+boot()
+wait(15)
+check("잠금 풀기 전에 알람이 다시 걸림", len(scheduled()) >= 20, scheduled()[:4])
+sh("settings put global auto_time 0")
+set_time("2027-01-04 06:59:40")
+wait(35)
+check("잠금 풀기 전에도 07:00에 소리가 남", ringing())
+check("잠금 화면 위에 알람 화면이 뜸", "AlarmActivity" in top(), top())
+shot("10_재부팅뒤_잠금")
+check("잠금을 안 풀고도 끌 수 있음", tap("일어났어요") and not ringing())
+
+print("\n로그\n" + "\n".join(x for x in adb("logcat", "-d", "-s", "HaruAlarm:*", "AndroidRuntime:E").splitlines()[-60:]))
+print("\n실패:", failed or "없음")
+sys.exit(1 if failed else 0)
