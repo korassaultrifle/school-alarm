@@ -114,6 +114,9 @@ object Alarms {
             .build())
     }
 
+    /** 앞선 일정 알림을 치워요. 남아 있으면 안드로이드 16이 울리는 알림과 묶어서 끄는 버튼을 가려요 */
+    fun clearSoft(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(SOFT_ID)
+
     /** RingService를 못 띄웠을 때: 알림 자체가 알람 소리로 계속 울려요 */
     fun backup(ctx: Context, ev: AlarmEvent) {
         val nm = ctx.getSystemService(NotificationManager::class.java)

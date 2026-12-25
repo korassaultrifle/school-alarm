@@ -59,6 +59,7 @@ class RingService : Service() {
         this.round = round
         Alarms.cancelLater(this)
         Alarms.channels(this)
+        Alarms.clearSoft(this)
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0
         val watching = watching()
         ServiceCompat.startForeground(this, 10, notification(ev, quiet = watching), type)
