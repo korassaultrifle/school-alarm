@@ -160,12 +160,14 @@ class AlarmReceiver : BroadcastReceiver() {
         val planned = !intent.getBooleanExtra("again", false) // 시간표에 있는 알람인지, 다시 울리기인지
         val last = Store.lastRung(ctx, now)
         val done = planned && last != null && ev.at <= last
+        // 시계가 크게 바뀌면 지난 알람의 신호가 새로 건 알람의 내용을 들고 오기도 해요. 넘기면 제시각에 다시 울려요
+        val early = planned && ev.at > now.plusSeconds(2)
         when {
-            done || ev.isLate(now) -> Log.i(TAG, "넘김: ${ev.title} ${ev.at}")
+            early || done || ev.isLate(now) -> Log.i(TAG, "넘김: ${ev.title} ${ev.at}")
             ev.loud -> RingService.start(ctx, ev, intent.getIntExtra("round", 0))
             else -> Alarms.soft(ctx, ev)
         }
-        if (planned && !done) Store.setRung(ctx, ev.at)
+        if (planned && !early && !done) Store.setRung(ctx, ev.at)
         Alarms.reschedule(ctx)
     }
 }
