@@ -6,6 +6,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
@@ -21,9 +22,9 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
-import android.view.Gravity
+import android.util.TypedValue.COMPLEX_UNIT_DIP
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextClock
@@ -118,7 +119,7 @@ class RingService : Service() {
     ).let { screen ->
         NotificationCompat.Builder(this, Alarms.RINGING)
             .setSmallIcon(R.drawable.ic_alarm)
-            .setColor(getColor(R.color.go))
+            .setColor(getColor(R.color.accent))
             .setContentTitle(ev.title)
             .setContentText(ev.note.ifEmpty { hhmm(ev.at) })
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -227,33 +228,48 @@ class AlarmActivity : Screen() {
         draw()
     }
 
+    /** 화면 전체가 그 일정의 색. 시각과 이름을 폭에 꽉 차게 쓰고, 아래쪽은 통째로 끄는 버튼이에요 */
     private fun draw() {
         val ev = RingService.current ?: return finish() // 이미 끈 알람
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(getColor(R.color.bg))
-            setPadding(dp(28), dp(72), dp(28), dp(40))
-        }
-        root.addView(TextClock(this).apply {
+        val ink = inkOn(ev.color)
+        val paper = getColor(R.color.paper)
+        val words = ev.title.split(" ")
+
+        val top = column().apply { setPadding(dp(20), dp(16), dp(20), dp(20)) }
+        top.addView(TextClock(this).apply {
             format24Hour = "HH:mm"
             format12Hour = "HH:mm"
-            textSize = 84f
-            setTextColor(getColor(R.color.go))
+            typeface = Type.semi(context)
             fontFeatureSettings = "tnum"
+            letterSpacing = -0.06f
             includeFontPadding = false
-            typeface = BOLD
+            maxLines = 1
+            setTextColor(ink)
+            fit("00:00", wide = resources.displayMetrics.widthPixels - dp(40), max = 400)
         })
-        root.addView(label(ev.title, 28f, R.color.fg, bold = true), params(top = 12))
-        if (ev.note.isNotEmpty()) root.addView(label(ev.note, 17f, R.color.muted), params(top = 4))
-        root.addView(android.view.View(this), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        root.addView(button(ev.button, main = true) { startService(RingService.intent(this, RingService.STOP)) }.apply {
-            textSize = 20f
-            minHeight = dp(72)
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        root.addView(button("5분 뒤 다시 울리기", main = false) { startService(RingService.intent(this, RingService.AGAIN)) }.apply {
-            gravity = Gravity.CENTER
-        }, params(top = 8, width = MATCH_PARENT))
+        top.addView(label(words.joinToString("\n"), 40f, ink, semi = true).apply {
+            letterSpacing = -0.05f
+            setLineSpacing(0f, 0.9f)
+            maxLines = words.size
+            setAutoSizeTextTypeUniformWithConfiguration(32, 240, 2, COMPLEX_UNIT_DIP)
+        }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        if (ev.note.isNotEmpty()) top.addView(label(ev.note, 24f, ink), params(top = 8))
+
+        val root = column().apply { setBackgroundColor(ev.color) }
+        root.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        root.addView(block(ev.button, 36f, getColor(R.color.ink), 168) {
+            startService(RingService.intent(this, RingService.STOP))
+        }, params(width = MATCH_PARENT))
+        root.addView(block("5분 뒤 다시 울리기", 21f, paper, 104) {
+            startService(RingService.intent(this, RingService.AGAIN))
+        }, params(width = MATCH_PARENT))
         setContentView(root)
+
+        window.statusBarColor = ev.color
+        window.navigationBarColor = paper
+        window.insetsController?.setSystemBarsAppearance(
+            if (ink == Color.WHITE) 0 else APPEARANCE_LIGHT_STATUS_BARS, APPEARANCE_LIGHT_STATUS_BARS,
+        )
     }
 
     @Deprecated("뒤로 가기로는 안 꺼져요. 버튼을 눌러야 꺼져요")

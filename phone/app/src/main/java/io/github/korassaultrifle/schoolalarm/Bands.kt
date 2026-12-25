@@ -1,0 +1,131 @@
+package io.github.korassaultrifle.schoolalarm
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.ImageView
+import android.widget.LinearLayout
+
+/** 하루를 일정마다 한 색으로 나눈 띠. 지난 일정은 가는 줄로 접히고, 누르면 펴져요 */
+class Bands(
+    private val ctx: Context,
+    private val minute: Int, // 지금 시각(분). 오늘이 아니면 -1
+    private val next: Pair<Int, String>?, // 다음 알람이 시작하는 분과 "30분 뒤"
+    private val showPast: Boolean,
+    private val onShowPast: (Boolean) -> Unit,
+) {
+    private var live: Item? = null
+
+    fun into(list: LinearLayout, items: List<Item>) {
+        live = items.lastOrNull { minute >= it.start && !past(it) } // 겹치면 나중에 시작한 것
+        if (showPast && items.any(::past)) list.addView(ctx.block("지난 일정 접기", 15f, ctx.getColor(R.color.paper), 44, semi = false) { onShowPast(false) }.apply {
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END
+            setTextColor(ctx.getColor(R.color.muted))
+        }, ctx.params(top = -16, width = MATCH_PARENT))
+        val bands = nest(items).flatMap { b -> if (folded(b.item)) (listOf(b.item) + b.inner).map { Band(it) } else listOf(b) }
+        fill(list, bands, wide = ctx.resources.displayMetrics.widthPixels, faded = false)
+    }
+
+    private fun past(it: Item) = minute >= it.end
+    private fun folded(it: Item) = past(it) && !showPast
+
+    private fun fill(list: LinearLayout, bands: List<Band>, wide: Int, faded: Boolean) {
+        val old = ArrayList<Item>()
+        fun flush() {
+            if (old.isNotEmpty()) list.addView(lines(old.toList()), ctx.params(width = MATCH_PARENT))
+            old.clear()
+        }
+        for (b in bands) {
+            if (folded(b.item)) {
+                old += b.item
+                continue
+            }
+            flush()
+            val fade = past(b.item) && !faded
+            val view = if (b.inner.isEmpty()) {
+                // 오래 걸리는 일정일수록 띠가 두꺼워요
+                band(b.item, (62 + (b.item.end - b.item.start - 10).coerceAtLeast(0) / 4).coerceAtMost(120), wide)
+            } else {
+                val inner = ctx.column()
+                fill(inner, b.inner.map { Band(it) }, wide - ctx.dp(24), faded || fade)
+                ctx.column().apply {
+                    setBackgroundColor(b.item.color)
+                    setPadding(0, 0, 0, ctx.dp(26))
+                    addView(band(b.item, 74, wide), ctx.params(width = MATCH_PARENT))
+                    addView(inner, ctx.params(left = 24, width = MATCH_PARENT))
+                }
+            }
+            if (fade) view.alpha = 0.5f
+            list.addView(view, ctx.params(width = MATCH_PARENT))
+        }
+        flush()
+    }
+
+    private fun lines(old: List<Item>) = ctx.column().apply {
+        contentDescription = "지난 일정 ${old.size}개 보기"
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onShowPast(true) }
+        old.forEach { one ->
+            addView(View(ctx).apply { setBackgroundColor(one.color) }, LinearLayout.LayoutParams(MATCH_PARENT, ctx.dp(9)))
+        }
+    }
+
+    private fun band(it: Item, height: Int, wide: Int): View {
+        val ink = inkOn(it.color)
+        val time = ctx.label(hhmm(it.start), 21f, ink).apply { minWidth = ctx.dp(78) }
+        val name = ctx.label(it.name, 21f, ink, semi = true)
+        val memo = it.note.ifEmpty { if (it.ring == Ring.NONE) "${hhmm(it.end)}까지" else "" }
+        val end: View? = when {
+            it === live -> ctx.label("지금", 17f, ink, semi = true)
+            next != null && it.start == next.first && it.ring != Ring.NONE -> ctx.label(next.second, 17f, ink, semi = true)
+            it.ring == Ring.LOUD -> ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_bell)
+                imageTintList = ColorStateList.valueOf(ink)
+                contentDescription = "끌 때까지 울리는 알람"
+            }
+            else -> null
+        }
+
+        val text = LinearLayout(ctx).apply { addView(name) }
+        if (memo.isNotEmpty()) {
+            val note = ctx.label(memo, 15f, ink)
+            // 한 줄에 다 안 들어가면 메모를 아랫줄로
+            val oneLine = listOfNotNull(time, name, note, end).sumOf { v -> wideOf(v) } + ctx.dp(48 + 9 + 12) <= wide
+            if (!oneLine) text.orientation = LinearLayout.VERTICAL
+            text.addView(note, if (oneLine) ctx.params(left = 9) else ctx.params(top = 2))
+        }
+        return LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = ctx.dp(height)
+            setPadding(ctx.dp(24), ctx.dp(12), ctx.dp(24), ctx.dp(12))
+            setBackgroundColor(it.color)
+            addView(time)
+            addView(text, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            if (end != null) addView(end, ctx.params(left = 12))
+        }
+    }
+
+    private fun wideOf(v: View): Int {
+        v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        return v.measuredWidth
+    }
+}
+
+/** 날짜 고르는 칸에 넣는, 하루를 작게 줄인 띠 */
+class Strip(ctx: Context, private val stripes: List<Stripe>) : View(ctx) {
+    private val paint = Paint()
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.drawColor(context.getColor(R.color.empty))
+        for (s in stripes) {
+            paint.color = s.color
+            canvas.drawRect(0f, s.top * height, width.toFloat(), s.bottom * height, paint)
+        }
+    }
+}

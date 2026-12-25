@@ -103,7 +103,7 @@ object Alarms {
         channels(ctx)
         post(ctx, SOFT_ID, NotificationCompat.Builder(ctx, SOFT)
             .setSmallIcon(R.drawable.ic_alarm)
-            .setColor(ctx.getColor(R.color.go))
+            .setColor(ctx.getColor(R.color.accent))
             .setContentTitle(ev.title)
             .setContentText(ev.note.ifEmpty { null })
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -146,13 +146,14 @@ object Alarms {
 
 fun Intent.putEvent(ev: AlarmEvent): Intent = putExtra("at", ev.at.toString())
     .putExtra("title", ev.title).putExtra("note", ev.note).putExtra("loud", ev.loud)
-    .putExtra("button", ev.button).putExtra("link", ev.link)
+    .putExtra("button", ev.button).putExtra("link", ev.link).putExtra("color", ev.color)
 
 fun Intent.event(): AlarmEvent? {
     val at = getStringExtra("at") ?: return null
     return AlarmEvent(
         LocalDateTime.parse(at), getStringExtra("title") ?: "알람", getStringExtra("note") ?: "",
         getBooleanExtra("loud", false), getStringExtra("button") ?: "끄기", getStringExtra("link") ?: "",
+        getIntExtra("color", YELLOW),
     )
 }
 

@@ -6,6 +6,7 @@ phone/build/
 phone/app/build/
 phone/local.properties
 *.apk
+phone/app/src/main/assets/*.otf
 platform-tools/
 .dl/
 HANDOFF.md

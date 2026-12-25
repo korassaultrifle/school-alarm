@@ -28,6 +28,16 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/key.p12"
             echo "KEYSTORE_PATH=$RUNNER_TEMP/key.p12" >> "$GITHUB_ENV"
           fi
+      - name: 글꼴 받기 (Pretendard, SIL OFL)
+        run: |
+          mkdir -p phone/app/src/main/assets && cd phone/app/src/main/assets
+          for w in Medium SemiBold; do
+            curl -fsSL --retry 5 --retry-all-errors -o "$w.otf" "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-$w.otf"
+          done
+          sha256sum -c <<'END'
+          d39e50e4bb52b4993b6a4eeb821a171254745bd824446af01e1f616b89fface0  Medium.otf
+          c89bc43027dc7cde5726e96223376f8eec09302b2fc1f8147fd5b57cfc376118  SemiBold.otf
+          END
       - name: 시간표 검사와 APK 빌드
         env:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}

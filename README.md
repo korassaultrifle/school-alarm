@@ -6,7 +6,7 @@
 |---|---|
 | `data/schedule.json` | **시간표. 바꿀 땐 이 파일만 고치면 돼요** |
 | `phone/` | 안드로이드 앱. 기상과 출발은 끌 때까지 소리와 진동, 나머지는 알림 한 번 |
-| `index.html` | 웹앱. 다음 알람, 날짜별 목록, 체중 기록(그 폰 브라우저에만 저장) |
+| `index.html` | 웹앱. 다음 알람, 날짜별 띠, 체중 기록(그 폰 브라우저에만 저장) |
 | `make_ics.py`, `timetable.ics` | 앱을 못 쓸 때 캘린더에 넣는 파일 |
 
 웹앱: https://korassaultrifle.github.io/school-alarm/
@@ -28,9 +28,12 @@
 | `start`, `end` | `"07:00"` |
 | `ring` | `"loud"` 끌 때까지 울림, 안 쓰면 알림 한 번, `"none"` 목록에만 |
 | `button` | `loud` 알람을 끄는 버튼의 글자 |
+| `color` | 띠 색. `colors`에 있는 이름. 이어지는 일정끼리는 다른 색으로 |
 | `work` | `true`면 공휴일(`holidays`)과 앱에서 쉬기로 한 날에 빠짐 |
 | `from`, `until`, `skip` | 이 일정만 기간이 다르거나 빠지는 날이 있을 때 |
 
 ## 앱 고치기
 
 `phone/`을 고쳐 올리면 GitHub Actions가 시간표 검사, APK 빌드, 가상 폰(안드로이드 14, 16)에서 알람이 울리는지 확인까지 합니다. `main`이면 릴리스 `phone-latest`의 APK도 바뀝니다.
+
+화면은 하루를 일정마다 한 색으로 나눈 띠입니다. 웹과 폰 앱이 같은 모양이라 한쪽을 고치면 다른 쪽도 맞춥니다. 폰 앱 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)(SIL Open Font License)이고 빌드할 때 받습니다.

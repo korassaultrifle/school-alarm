@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -13,15 +14,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
-import android.text.SpannableString
-import android.text.style.RelativeSizeSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -37,9 +35,9 @@ class MainActivity : Screen() {
     private val tick = Handler(Looper.getMainLooper())
     private lateinit var schedule: Schedule
     private var day: LocalDate = LocalDate.now()
+    private var showPast = false // 지난 일정을 펼쳤는지
     private var drawnMinute = -1L
 
-    private lateinit var date: TextView
     private lateinit var count: TextView
     private lateinit var until: TextView
     private lateinit var again: Button
@@ -99,48 +97,43 @@ class MainActivity : Screen() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) = draw()
 
     private fun build() {
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(28), dp(24), dp(40))
-        }
-        count = label("", 0f, R.color.go, bold = true).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 68f) // 글자 크게 설정을 써도 한 줄에 들어가게
-            fontFeatureSettings = "tnum"
-            includeFontPadding = false
+        val paper = getColor(R.color.paper)
+        val col = column().apply { setPadding(0, dp(24), 0, dp(40)) }
+        count = label("", 72f, semi = true).apply {
+            letterSpacing = -0.045f
             maxLines = 1
+            setPadding(dp(24), 0, dp(24), 0)
         }
-        col.addView(count)
-        until = label("", 17f, R.color.fg)
-        col.addView(until, params(top = 6))
-        again = button("", main = false) { Alarms.cancelLater(this); draw() }
-        col.addView(again)
+        col.addView(count, params(width = MATCH_PARENT))
+        until = label("", 22f).apply { setPadding(dp(24), 0, dp(24), 0) }
+        col.addView(until, params(top = 2, width = MATCH_PARENT))
+        again = block("", 17f, YELLOW, 60) { Alarms.cancelLater(this); draw() }
+        col.addView(again, params(top = 24, width = MATCH_PARENT))
 
-        setup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        setup = column()
         col.addView(setup, params(width = MATCH_PARENT))
 
-        days = LinearLayout(this)
-        col.addView(days, params(top = 36, width = MATCH_PARENT))
-        date = label("", 17f, R.color.fg, bold = true)
-        col.addView(date, params(top = 20))
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(list, params(top = 6, width = MATCH_PARENT))
-        dayOff = button("", main = false) {
+        days = LinearLayout(this).apply { setPadding(dp(24), dp(24), dp(24), dp(28)) }
+        col.addView(days, params(width = MATCH_PARENT))
+        list = column()
+        col.addView(list, params(width = MATCH_PARENT))
+
+        dayOff = block("", 19f, paper, 60, semi = false) {
             Store.setDayOff(this, day, day !in Store.daysOff(this))
             Alarms.reschedule(this)
             draw()
         }
-        col.addView(dayOff, params(top = 8))
-
-        col.addView(button("10초 뒤에 울려 보기", main = false) {
+        col.addView(dayOff, params(top = 16, width = MATCH_PARENT))
+        col.addView(block("10초 뒤에 울려 보기", 19f, paper, 60, semi = false) {
             Alarms.ringLater(this, AlarmEvent(LocalDateTime.now(), "알람 시험", "이렇게 울려요"), 10)
             Toast.makeText(this, "화면을 끄고 기다려 보세요", Toast.LENGTH_LONG).show()
-        }, params(top = 28))
-        col.addView(button("체중 기록 열기", main = false) { open(WEIGHT) })
-        foot = label("", 14f, R.color.muted)
-        col.addView(foot, params(top = 12))
+        }, params(width = MATCH_PARENT))
+        col.addView(block("체중 기록 열기", 19f, paper, 60, semi = false) { open(WEIGHT) }, params(width = MATCH_PARENT))
+        foot = label("", 15f, getColor(R.color.muted)).apply { setPadding(dp(24), 0, dp(24), 0) }
+        col.addView(foot, params(top = 16, width = MATCH_PARENT))
 
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(getColor(R.color.bg))
+            setBackgroundColor(paper)
             isVerticalScrollBarEnabled = false
             addView(col)
         })
@@ -148,109 +141,69 @@ class MainActivity : Screen() {
 
     private fun draw() {
         val now = LocalDateTime.now()
+        val today = now.toLocalDate()
         drawnMinute = System.currentTimeMillis() / 60_000
-        date.text = longDate(day)
-        drawNext(now)
+        val off = Store.daysOff(this)
+        val next = schedule.eventsAfter(now, off).firstOrNull()
+        val left = next?.let { remaining((Duration.between(now, it.at).seconds + 59) / 60) }
+
+        drawNext(today, next, left)
         drawSetup()
-        drawDays(now.toLocalDate())
-        drawList(now)
+        drawDays(today, off)
+
+        list.removeAllViews()
+        val items = schedule.itemsOn(day, off)
+        val holiday = schedule.holiday(day)
+        val empty = if (holiday != null) "$holiday, 알바 쉬는 날이에요." else "이날은 알람이 없어요."
+        if (holiday != null || items.isEmpty()) list.addView(label(empty, 21f, semi = true).apply { setPadding(dp(24), 0, dp(24), dp(20)) })
+        Bands(
+            this,
+            minute = if (day == today) now.hour * 60 + now.minute else -1,
+            next = if (next != null && left != null && next.at.toLocalDate() == day && day == today) next.at.hour * 60 + next.at.minute to left else null,
+            showPast = showPast,
+            onShowPast = { showPast = it; draw() },
+        ).into(list, items)
+
+        dayOff.visibility = if (schedule.worksOn(day)) View.VISIBLE else View.GONE
+        dayOff.text = if (day in off) "다시 출근하는 날로 바꾸기" else "이날은 알바 쉬기"
         foot.text = "${shortDate(schedule.until)}까지의 시간표예요."
     }
 
-    private fun drawNext(now: LocalDateTime) {
-        val ev = schedule.eventsAfter(now, Store.daysOff(this)).firstOrNull()
-        if (ev == null) {
-            count.text = "없음"
-            until.text = "남은 알람이 없어요. 새 시간표가 필요해요."
-        } else {
-            val minutes = (Duration.between(now, ev.at).seconds + 59) / 60
-            count.text = remaining(minutes)
-            val d = ev.at.toLocalDate()
-            val word = when (d) {
-                now.toLocalDate() -> ""
-                now.toLocalDate().plusDays(1) -> "내일 "
+    private fun drawNext(today: LocalDate, next: AlarmEvent?, left: String?) {
+        count.text = left ?: "없음"
+        count.fit(count.text.toString(), wide = resources.displayMetrics.widthPixels - dp(48), max = 72)
+        until.text = if (next == null) "남은 알람이 없어요. 새 시간표가 필요해요." else {
+            val word = when (val d = next.at.toLocalDate()) {
+                today -> ""
+                today.plusDays(1) -> "내일 "
                 else -> weekday(d, TextStyle.FULL) + " "
             }
-            until.text = "$word${hhmm(ev.at)} ${ev.title}까지"
+            "$word${hhmm(next.at)} ${next.title}"
         }
         val later = Alarms.laterAt(this)
         again.visibility = if (later == null) View.GONE else View.VISIBLE
         if (later != null) again.text = "${hhmm(later)}에 다시 울리기로 했어요. 눌러서 취소"
     }
 
-    /** "7시간 32분"에서 숫자는 크게, 단위는 작게 */
-    private fun remaining(minutes: Long): CharSequence {
-        val (d, h, m) = Triple(minutes / 1440, minutes / 60 % 24, minutes % 60)
-        val text = when {
-            d > 0 -> "${d}일" + if (h > 0) " ${h}시간" else ""
-            h > 0 -> "${h}시간" + if (m > 0) " ${m}분" else ""
-            else -> "${m}분"
-        }
-        return SpannableString(text).apply {
-            Regex("[가-힣]+").findAll(text).forEach { setSpan(RelativeSizeSpan(0.42f), it.range.first, it.range.last + 1, 0) }
-        }
-    }
-
-    private fun drawDays(today: LocalDate) {
+    private fun drawDays(today: LocalDate, off: Set<LocalDate>) {
         days.removeAllViews()
         for (i in 0L..6L) {
             val d = today.plusDays(i)
             val on = d == day
-            val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(8), 0, dp(8))
+            val cell = column().apply {
                 isClickable = true
                 isFocusable = true
                 isSelected = on
                 contentDescription = longDate(d)
-                setOnClickListener { day = d; draw() }
+                setOnClickListener { day = d; showPast = false; draw() }
             }
-            cell.addView(label(weekday(d, TextStyle.SHORT), 14f, if (on) R.color.fg else R.color.muted))
-            cell.addView(label("${d.dayOfMonth}", 20f, if (on) R.color.go else R.color.muted, bold = on).apply {
-                fontFeatureSettings = "tnum"
-            }, params(top = 2))
-            days.addView(cell, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            cell.addView(Strip(this, schedule.stripes(d, off)), LinearLayout.LayoutParams(MATCH_PARENT, dp(62)))
+            cell.addView(label("${weekday(d, TextStyle.SHORT)} ${d.dayOfMonth}", 14f, getColor(if (on) R.color.ink else R.color.muted), semi = on).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+                maxLines = 1
+            }, params(top = 7))
+            days.addView(cell, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i < 6) marginEnd = dp(10) })
         }
-    }
-
-    private fun drawList(now: LocalDateTime) {
-        list.removeAllViews()
-        val off = Store.daysOff(this)
-        val isToday = day == now.toLocalDate()
-        val minute = now.hour * 60 + now.minute
-        val holiday = schedule.holiday(day)
-        if (holiday != null) list.addView(label("$holiday, 알바 쉬는 날이에요.", 15f, R.color.muted), params(top = 8))
-        val items = schedule.itemsOn(day, off)
-        items.forEach { list.addView(row(it, isToday, minute)) }
-        if (items.isEmpty() && holiday == null) list.addView(label("이날은 알람이 없어요.", 15f, R.color.muted), params(top = 8))
-
-        dayOff.visibility = if (schedule.worksOn(day)) View.VISIBLE else View.GONE
-        dayOff.text = if (day in off) "다시 출근하는 날로 바꾸기" else "이날은 알바 쉬기"
-    }
-
-    private fun row(it: Item, isToday: Boolean, minute: Int): View {
-        val live = isToday && minute >= it.start && minute < it.end
-        val row = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(9), 0, dp(9))
-            alpha = if (isToday && minute >= it.end) 0.4f else 1f
-        }
-        val quiet = it.ring == Ring.NONE
-        row.addView(label(hhmm(it.start), 17f, if (quiet) R.color.muted else R.color.fg).apply {
-            fontFeatureSettings = "tnum"
-        }, LinearLayout.LayoutParams(dp(68), WRAP_CONTENT))
-        row.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(label(it.name, 17f, if (quiet) R.color.muted else R.color.fg, bold = it.ring == Ring.LOUD))
-            val note = if (quiet && it.note.isEmpty()) "${hhmm(it.end)}까지" else it.note
-            if (note.isNotEmpty()) addView(label(note, 14f, R.color.muted))
-        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        if (live) row.addView(label("지금", 14f, R.color.done, bold = true))
-        else if (it.ring == Ring.LOUD) row.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_bell)
-            contentDescription = "끌 때까지 울리는 알람"
-        }, LinearLayout.LayoutParams(dp(22), dp(22)))
-        return row
     }
 
     // 알람이 제대로 울리는 데 필요한 폰 설정
@@ -259,19 +212,24 @@ class MainActivity : Screen() {
         setup.removeAllViews()
         val todo = missing()
         if (todo.isEmpty()) return
-        setup.addView(label("알람이 제대로 울리게 켜 주세요", 17f, R.color.fg, bold = true), params(top = 32))
+        val ink = getColor(R.color.ink)
+        val box = column().apply {
+            setBackgroundColor(ink)
+            setPadding(dp(24), dp(22), dp(24), dp(10))
+        }
+        box.addView(label("알람이 제대로 울리게 켜 주세요", 21f, Color.WHITE, semi = true), params(width = MATCH_PARENT))
         todo.forEach { (text, fix) ->
-            setup.addView(LinearLayout(this).apply {
+            box.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(label(text, 17f, R.color.fg), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(button("켜기", main = false, onClick = fix).apply {
-                    setTextColor(getColor(R.color.go))
-                    typeface = BOLD
-                    setPadding(dp(16), dp(12), dp(4), dp(12))
+                addView(label(text, 19f, Color.WHITE), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(block("켜기", 19f, ink, 56, onClick = fix).apply {
+                    setTextColor(YELLOW)
+                    setPadding(dp(20), 0, 0, 0)
                     contentDescription = "$text 켜기"
                 })
             }, params(width = MATCH_PARENT))
         }
+        setup.addView(box, params(top = 24, width = MATCH_PARENT))
     }
 
     @SuppressLint("BatteryLife")

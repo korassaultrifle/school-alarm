@@ -240,11 +240,36 @@ def day():
     check("꺼짐 (알림창)", not ringing() and not service())
     sh("cmd statusbar collapse")
 
+    # 낮에 앱을 열면 지난 일정은 접혀 있고, 지금 하는 일정과 다음 알람이 보임
+    set_time("2026-12-28 12:50:00")
+    awake()
+    sh(f"am start -W -n {PKG}/.MainActivity")
+    wait(4)
+    shot("09_낮")
+    seen = texts()
+    check("지금과 다음 알람이 보임", "지금" in seen and sum(bool(re.fullmatch(r"\d+분 뒤", t)) for t in seen) == 2, seen)
+    check("지난 일정은 접힘", "점심" in seen and "말씀 통독" not in seen, seen)
+    check("지난 일정 펼치기", tap("지난 일정 4개 보기") and "말씀 통독" in texts())
+    shot("10_낮_펼침")
+    check("지난 일정 접기", tap("지난 일정 접기") and "말씀 통독" not in texts())
+
+    # 화면이 꺼져 있을 때의 출발 화면. 07:00 알람은 30분이 넘어서 건너뜀
+    sh("input keyevent KEYCODE_SLEEP")
+    set_time("2026-12-29 07:32:00")
+    check("출발 화면이 뜸", until(lambda: ringing() and "AlarmActivity" in top(), 60), top())
+    wait(2)
+    shot("11_출발")
+    check("출발했어요 누름", tap("출발했어요") and not ringing())
+
     # 공휴일
     set_time("2027-01-01 06:59:50")
     wait(16)
     check("1월 1일에는 안 울림", not ringing())
     print("새해 다음 알람:", scheduled()[:3])
+    awake()
+    sh(f"am start -W -n {PKG}/.MainActivity")
+    wait(4)
+    shot("12_공휴일")
 
     # 이날은 알바 쉬기
     set_time("2027-01-03 20:00:00")
@@ -254,7 +279,7 @@ def day():
     tap("1월 4일 월요일")
     down()
     check("이날은 알바 쉬기 누름", tap("이날은 알바 쉬기"))
-    shot("09_쉬는날")
+    shot("13_쉬는날")
     whens = scheduled()
     check("쉬는 날 알람이 빠짐", not any(w.startswith("2027-01-04") for w in whens) and "2027-01-05 07:00:00" in whens, whens[:4])
     check("되돌리기", tap("다시 출근하는 날로 바꾸기") and "2027-01-04 07:00:00" in scheduled(), scheduled()[:4])
@@ -294,7 +319,7 @@ def reboot():
     check("잠금 풀기 전에도 07:00에 소리가 남", until(ringing, 60))
     check("잠금 화면 위에 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
     wait(2)
-    shot("10_재부팅뒤_잠금")
+    shot("14_재부팅뒤_잠금")
     check("잠금을 안 풀고도 끌 수 있음", tap("일어났어요") and not ringing())
 
 
