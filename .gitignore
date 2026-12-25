@@ -1,10 +1,10 @@
 .claude/
 __pycache__/
 .keys/
-watch/.gradle/
-watch/build/
-watch/app/build/
-watch/local.properties
+phone/.gradle/
+phone/build/
+phone/app/build/
+phone/local.properties
 *.apk
 platform-tools/
 .dl/
