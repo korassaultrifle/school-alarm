@@ -10,6 +10,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.core.graphics.ColorUtils
 
 /** 하루를 일정마다 한 색으로 나눈 띠. 지난 일정은 가는 줄로 접히고, 누르면 펴져요 */
 class Bands(
@@ -19,22 +20,27 @@ class Bands(
     private val showPast: Boolean,
     private val onShowPast: (Boolean) -> Unit,
 ) {
+    private val paper = ctx.getColor(R.color.paper)
     private var live: Item? = null
 
     fun into(list: LinearLayout, items: List<Item>) {
         live = items.lastOrNull { minute >= it.start && !past(it) } // 겹치면 나중에 시작한 것
-        if (showPast && items.any(::past)) list.addView(ctx.block("지난 일정 접기", 15f, ctx.getColor(R.color.paper), 44, semi = false) { onShowPast(false) }.apply {
+        if (showPast && items.any(::past)) list.addView(ctx.block("지난 일정 접기", 15f, paper, 44, semi = false) { onShowPast(false) }.apply {
             gravity = Gravity.CENTER_VERTICAL or Gravity.END
             setTextColor(ctx.getColor(R.color.muted))
         }, ctx.params(top = -16, width = MATCH_PARENT))
         val bands = nest(items).flatMap { b -> if (folded(b.item)) (listOf(b.item) + b.inner).map { Band(it) } else listOf(b) }
-        fill(list, bands, wide = ctx.resources.displayMetrics.widthPixels, faded = false)
+        fill(list, bands, wide = ctx.resources.displayMetrics.widthPixels)
     }
 
     private fun past(it: Item) = minute >= it.end
     private fun folded(it: Item) = past(it) && !showPast
 
-    private fun fill(list: LinearLayout, bands: List<Band>, wide: Int, faded: Boolean) {
+    // 지난 일정은 바탕만 옅게 하고, 글자는 읽히게
+    private fun back(it: Item) = if (past(it)) ColorUtils.blendARGB(it.color, paper, 0.5f) else it.color
+    private fun ink(it: Item) = if (past(it)) ColorUtils.setAlphaComponent(ctx.getColor(R.color.ink), 168) else inkOn(it.color)
+
+    private fun fill(list: LinearLayout, bands: List<Band>, wide: Int) {
         val old = ArrayList<Item>()
         fun flush() {
             if (old.isNotEmpty()) list.addView(lines(old.toList()), ctx.params(width = MATCH_PARENT))
@@ -46,21 +52,19 @@ class Bands(
                 continue
             }
             flush()
-            val fade = past(b.item) && !faded
             val view = if (b.inner.isEmpty()) {
                 // 오래 걸리는 일정일수록 띠가 두꺼워요
                 band(b.item, (62 + (b.item.end - b.item.start - 10).coerceAtLeast(0) / 4).coerceAtMost(120), wide)
             } else {
                 val inner = ctx.column()
-                fill(inner, b.inner.map { Band(it) }, wide - ctx.dp(24), faded || fade)
+                fill(inner, b.inner.map { Band(it) }, wide - ctx.dp(24))
                 ctx.column().apply {
-                    setBackgroundColor(b.item.color)
+                    setBackgroundColor(back(b.item))
                     setPadding(0, 0, 0, ctx.dp(26))
                     addView(band(b.item, 74, wide), ctx.params(width = MATCH_PARENT))
                     addView(inner, ctx.params(left = 24, width = MATCH_PARENT))
                 }
             }
-            if (fade) view.alpha = 0.5f
             list.addView(view, ctx.params(width = MATCH_PARENT))
         }
         flush()
@@ -77,7 +81,7 @@ class Bands(
     }
 
     private fun band(it: Item, height: Int, wide: Int): View {
-        val ink = inkOn(it.color)
+        val ink = ink(it)
         val time = ctx.label(hhmm(it.start), 21f, ink).apply { minWidth = ctx.dp(78) }
         val name = ctx.label(it.name, 21f, ink, semi = true)
         val memo = it.note.ifEmpty { if (it.ring == Ring.NONE) "${hhmm(it.end)}까지" else "" }
@@ -104,7 +108,7 @@ class Bands(
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ctx.dp(height)
             setPadding(ctx.dp(24), ctx.dp(12), ctx.dp(24), ctx.dp(12))
-            setBackgroundColor(it.color)
+            setBackgroundColor(back(it))
             addView(time)
             addView(text, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             if (end != null) addView(end, ctx.params(left = 12))

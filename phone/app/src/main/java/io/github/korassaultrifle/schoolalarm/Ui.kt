@@ -63,10 +63,15 @@ fun Context.label(text: CharSequence, size: Float, color: Int = getColor(R.color
     includeFontPadding = false
 }
 
-/** text가 한 줄로 wide 안에 들어가는 크기로. 아무리 커도 max(dp)까지만. 글자 크게 설정을 써도 안 넘쳐요 */
+/**
+ * text가 한 줄로 wide 안에 들어가는 크기로. 아무리 커도 max(dp)까지만. 글자 크게 설정을 써도 안 넘쳐요.
+ * 안드로이드 버전마다 글자 폭을 조금씩 다르게 재서, 폭에 딱 맞추면 마지막 글자가 다음 줄로 밀려 안 보여요.
+ * 그래서 조금 남기고, 줄도 바꾸지 않게 해요.
+ */
 fun TextView.fit(text: String, wide: Int, max: Int) {
+    setHorizontallyScrolling(true)
     val at100 = Paint(paint).apply { textSize = 100f }.measureText(text)
-    setTextSize(TypedValue.COMPLEX_UNIT_PX, min(context.dp(max).toFloat(), wide / at100 * 100f))
+    setTextSize(TypedValue.COMPLEX_UNIT_PX, min(context.dp(max).toFloat(), wide * 0.98f / at100 * 100f))
 }
 
 fun Context.params(top: Int = 0, left: Int = 0, width: Int = WRAP_CONTENT) =

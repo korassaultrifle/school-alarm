@@ -5,6 +5,7 @@
 import datetime
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -35,6 +36,22 @@ def set_time(text):
 def shot(name):
     with open(f"shots/{name}.png", "wb") as f:
         f.write(adb("exec-out", "screencap", "-p", raw=True))
+
+
+def whole(top, bottom):
+    """화면 높이의 top~bottom%에 있는 큰 글자가 오른쪽 끝까지 보이는지. 내용은 맞는데 끝 글자가 잘려 보인 적이 있어요"""
+    raw = adb("exec-out", "screencap", raw=True)
+    w, h = struct.unpack("<II", raw[:8])
+    px = raw[len(raw) - w * h * 4:]
+    right = 0
+    for y in range(h * top // 100, h * bottom // 100, 6):
+        row = px[y * w * 4:(y + 1) * w * 4]
+        for x in range(w - 1, right, -1):
+            if row[x * 4] < 100:  # 밝은 바탕 위의 검은 글자
+                right = x
+                break
+    print(f"   글자의 오른쪽 끝 {right}/{w}", flush=True)
+    return right > w * 0.85
 
 
 def ui():
@@ -207,6 +224,7 @@ def day():
     check("07:00 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
     wait(2)
     shot("05_기상")
+    check("07:00이 다 보임", whole(11, 23))
     sh("input keyevent KEYCODE_BACK")
     wait(2)
     check("뒤로 가기로는 안 꺼짐", ringing())
@@ -280,6 +298,7 @@ def day():
     down()
     check("이날은 알바 쉬기 누름", tap("이날은 알바 쉬기"))
     shot("13_쉬는날")
+    check("1일 11시간 뒤가 다 보임", whole(9, 16))
     whens = scheduled()
     check("쉬는 날 알람이 빠짐", not any(w.startswith("2027-01-04") for w in whens) and "2027-01-05 07:00:00" in whens, whens[:4])
     check("되돌리기", tap("다시 출근하는 날로 바꾸기") and "2027-01-04 07:00:00" in scheduled(), scheduled()[:4])
@@ -320,6 +339,7 @@ def reboot():
     check("잠금 화면 위에 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
     wait(2)
     shot("14_재부팅뒤_잠금")
+    check("07:00이 다 보임", whole(11, 23))
     check("잠금을 안 풀고도 끌 수 있음", tap("일어났어요") and not ringing())
 
 

@@ -38,6 +38,7 @@ class MainActivity : Screen() {
     private var showPast = false // 지난 일정을 펼쳤는지
     private var drawnMinute = -1L
 
+    private lateinit var scroll: ScrollView
     private lateinit var count: TextView
     private lateinit var until: TextView
     private lateinit var again: Button
@@ -61,6 +62,14 @@ class MainActivity : Screen() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openLink(intent)
+    }
+
+    /** 다시 열면 맨 위에서 오늘부터 보여요 */
+    override fun onRestart() {
+        super.onRestart()
+        day = LocalDate.now()
+        showPast = false
+        scroll.scrollTo(0, 0)
     }
 
     override fun onResume() {
@@ -101,8 +110,8 @@ class MainActivity : Screen() {
         val col = column().apply { setPadding(0, dp(24), 0, dp(40)) }
         count = label("", 72f, semi = true).apply {
             letterSpacing = -0.045f
+            fontFeatureSettings = null
             maxLines = 1
-            setPadding(dp(24), 0, dp(24), 0)
         }
         col.addView(count, params(width = MATCH_PARENT))
         until = label("", 22f).apply { setPadding(dp(24), 0, dp(24), 0) }
@@ -132,11 +141,12 @@ class MainActivity : Screen() {
         foot = label("", 15f, getColor(R.color.muted)).apply { setPadding(dp(24), 0, dp(24), 0) }
         col.addView(foot, params(top = 16, width = MATCH_PARENT))
 
-        setContentView(ScrollView(this).apply {
+        scroll = ScrollView(this).apply {
             setBackgroundColor(paper)
             isVerticalScrollBarEnabled = false
             addView(col)
-        })
+        }
+        setContentView(scroll)
     }
 
     private fun draw() {
@@ -172,6 +182,7 @@ class MainActivity : Screen() {
     private fun drawNext(today: LocalDate, next: AlarmEvent?, left: String?) {
         count.text = left ?: "없음"
         count.fit(count.text.toString(), wide = resources.displayMetrics.widthPixels - dp(48), max = 72)
+        count.setPadding((dp(24) - count.textSize * 0.05f).toInt(), 0, 0, 0) // 큰 글자는 왼쪽 여백이 커 보여서 아랫줄에 맞춰요
         until.text = if (next == null) "남은 알람이 없어요. 새 시간표가 필요해요." else {
             val word = when (val d = next.at.toLocalDate()) {
                 today -> ""
