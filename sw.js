@@ -1,6 +1,6 @@
 // 오프라인에서도 열리게: 먼저 네트워크, 안 되면 저장해 둔 것
-const CACHE = "school-alarm-v6";
-const FILES = ["./", "index.html", "manifest.webmanifest", "timetable.ics", "icons/icon-192.png", "icons/icon-512.png"];
+const CACHE = "school-alarm-v7";
+const FILES = ["./", "index.html", "manifest.webmanifest", "timetable.ics", "data/schedule.json", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -19,6 +19,6 @@ self.addEventListener("fetch", e => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request).then(r => r || caches.match("index.html")))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === "navigate" ? caches.match("index.html") : Response.error())))
   );
 });

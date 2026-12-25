@@ -97,7 +97,7 @@ class ScheduleTest {
         fun loud(d: String) = real.itemsOn(LocalDate.parse(d)).filter { it.ring == Ring.LOUD }.map { "${hhmm(it.start)} ${it.name}" }
         fun rings(d: String) = real.itemsOn(LocalDate.parse(d)).filter { it.ring != Ring.NONE }.map { hhmm(it.start) }
         if (real.updated != "2026-12-25") return // 시간표를 바꾸면 이 검사는 건너뛰어요
-        val workday = listOf("07:00", "07:05", "07:30", "07:40", "18:10", "20:10", "22:20", "23:30")
+        val workday = listOf("07:00", "07:05", "07:30", "07:40", "13:20", "18:10", "20:10", "22:20", "23:30")
         var d = LocalDate.parse("2026-12-28")
         while (d <= real.until) {
             val s = d.toString()

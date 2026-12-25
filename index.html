@@ -3,319 +3,193 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>등교 알리미</title>
+<title>하루 알리미</title>
 <meta name="theme-color" content="#121315">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
 <style>
-/* 한 화면 앱: 위에 "출발까지 남은 시간" 하나, 아래 오늘 수업 → 이번 주. 폰 다크 모드 시간표 앱 옆에 놓일 단일 다크 테마 */
+/* 폰 앱과 같은 모양: 다음 알람까지 남은 시간 하나, 날짜 고르기, 그날 목록. 목록은 상자 없이 여백으로만 나눔 */
 :root {
   color-scheme: dark;
   --bg: #121315;
-  --panel: #1b1c20;
+  --field: #1e2024;
   --line: #2c2e34;
   --fg: #eceef2;
   --muted: #8d919c;
   --go: #ffb44a;
   --late: #ff6b5e;
   --done: #6fcf97;
-  --f-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --f-num: "JetBrains Mono", ui-monospace, Consolas, monospace;
 }
-html, body { height: 100%; }
-html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 [hidden] { display: none !important; }
 body {
   margin: 0;
-  background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--bg); color: var(--fg);
+  font-family: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-size: 17px; line-height: 1.45; font-variant-numeric: tabular-nums; word-break: keep-all;
+  padding: env(safe-area-inset-top, 0px) max(24px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(24px, env(safe-area-inset-left, 0px));
 }
-.wrap { max-width: 480px; margin: 0 auto; padding-block: 20px 40px; display: flex; flex-direction: column; gap: 22px; }
-.top { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: 13px; }
-.top b { color: var(--fg); font-size: 17px; font-weight: 700; }
+main { max-width: 440px; margin: 0 auto; padding-block: 28px 56px; }
+h1, h2 { margin: 0; font-size: 17px; font-weight: 700; }
+p { margin: 0; }
+section { margin-top: 44px; }
+.muted { color: var(--muted); font-size: 14px; }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 
-.hero { display: flex; flex-direction: column; gap: 6px; padding-block: 8px 4px; }
-.hero .label { font-size: 14px; color: var(--muted); letter-spacing: .02em; }
-.hero .count { font-family: var(--f-num); font-weight: 700; font-size: clamp(52px, 17vw, 76px); line-height: 1; letter-spacing: -.03em; color: var(--go); font-variant-numeric: tabular-nums; }
-.hero.late .count { color: var(--late); }
-.hero.ok .count, .hero.free .count { color: var(--done); }
-.hero .sub { font-size: 15px; }
-.hero .sub span { font-family: var(--f-num); }
+.count { margin-top: 28px; font-size: 68px; font-weight: 700; line-height: 1; letter-spacing: -.02em; color: var(--go); white-space: nowrap; }
+.count small { font-size: .42em; letter-spacing: 0; margin-right: .3em; }
+.until { margin-top: 10px; }
 
-.go-btn {
-  align-self: flex-start; margin-top: 10px; font: inherit; font-weight: 700; font-size: 15px;
-  padding: 12px 20px; border-radius: 12px; border: 0; cursor: pointer;
-  background: var(--go); color: #1a1205;
-}
-.go-btn[aria-pressed="true"] { background: transparent; color: var(--done); box-shadow: inset 0 0 0 2px var(--done); }
-.go-btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 36px; }
+.days button { font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; padding: 8px 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.days b { font-size: 20px; font-weight: 400; }
+.days [aria-pressed="true"] { color: var(--fg); }
+.days [aria-pressed="true"] b { font-weight: 700; color: var(--go); }
 
-h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .06em; }
-.list { display: flex; flex-direction: column; gap: 8px; }
-.cls { display: grid; grid-template-columns: 6px 1fr auto; gap: 12px; align-items: center; background: var(--panel); border-radius: 12px; padding: 12px 14px 12px 0; overflow: hidden; }
-.cls .bar { align-self: stretch; }
-.cls .name { font-weight: 600; min-width: 0; }
-.cls .room { font-size: 13px; color: var(--muted); }
-.cls .time { font-family: var(--f-num); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
-.cls.past { opacity: .4; }
-.cls .now { display: inline-block; font-size: 11px; font-weight: 700; color: #121315; background: var(--done); border-radius: 4px; padding: 0 6px; margin-left: 6px; vertical-align: 2px; }
-.empty { color: var(--muted); background: var(--panel); border-radius: 12px; padding: 16px 14px; }
+.list { list-style: none; margin: 12px 0 0; padding: 0; }
+.list li { display: grid; grid-template-columns: 68px 1fr auto; align-items: center; padding-block: 9px; }
+.list .muted { display: block; }
+.list .loud { font-weight: 700; }
+.list .quiet { color: var(--muted); }
+.list .past { opacity: .4; }
+.list .now { color: var(--done); font-size: 14px; font-weight: 700; }
+.list svg { width: 22px; height: 22px; display: block; stroke: var(--go); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 
-.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.chip { font: inherit; background: var(--panel); border: 0; border-radius: 10px; color: var(--fg); padding: 10px 4px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.chip small { font-family: var(--f-num); font-size: 12px; color: var(--muted); }
-.chip[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--fg); }
-.chip.off small { color: var(--line); }
+form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+form label { font-size: 14px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+form input { font: inherit; color: var(--fg); background: var(--field); border: 0; border-radius: 10px; padding: 11px 12px; min-width: 0; width: 100%; box-sizing: border-box; }
+.main { font: inherit; font-weight: 700; color: #1a1205; background: var(--go); border: 0; border-radius: 14px; padding: 13px 20px; cursor: pointer; text-align: center; text-decoration: none; }
+form .main { grid-column: 1 / -1; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 24px; }
+.stats b { display: block; font-size: 22px; }
+.stats .good { color: var(--done); } .stats .bad { color: var(--late); }
+figure { margin: 24px 0 0; }
+figcaption { font-size: 14px; }
+figure svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+figure text { fill: var(--muted); font-size: 11px; }
+#note { margin-top: 20px; }
 
-.note { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
-@media (prefers-reduced-motion: no-preference) { .hero.late .count { animation: blink 1s steps(2) infinite; } }
-@keyframes blink { 50% { opacity: .55; } }
-
-.weight-sec { display: flex; flex-direction: column; gap: 12px; }
-.weight-sec h2 { margin: 0; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.w-form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-.w-form button { grid-column: 1 / -1; padding: 10px 0 !important; }
-.w-form input { font-size: 16px !important; }
-.w-form input { flex: 1; min-width: 0; font: inherit; font-family: var(--f-num); font-size: 18px; color: var(--fg); background: var(--panel); border: 0; border-radius: 10px; padding: 10px 12px; }
-.w-form button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 0 18px; background: var(--done); color: #0f1a13; cursor: pointer; }
-.w-form input:focus-visible, .w-form button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-.w-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.w-stats div { background: var(--panel); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; }
-.w-stats small { font-size: 12px; color: var(--muted); }
-.w-stats b { font-family: var(--f-num); font-size: 17px; font-variant-numeric: tabular-nums; }
-.w-stats .good { color: var(--done); } .w-stats .bad { color: var(--late); }
-.w-chart { width: 100%; height: auto; background: var(--panel); border-radius: 12px; }
-.w-chart text { fill: var(--muted); font-family: var(--f-num); font-size: 10px; }
-.ics { display: flex; flex-direction: column; gap: 10px; }
-.ics a { align-self: flex-start; font-weight: 700; color: var(--fg); text-decoration: none; padding: 10px 16px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--line); }
-.ics a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-
-/* 워치(갤럭시 워치 브라우저 등 좁은 둥근 화면): 큰 숫자 하나만 가운데 */
-@media (max-width: 320px) {
-  body { padding-left: 14%; padding-right: 14%; font-size: 13px; }
-  .wrap { box-sizing: border-box; min-height: 100%; justify-content: center; padding-block: 12px; gap: 6px; }
-  .top, .list-sec, .week-sec, .weight-sec, .ics, .go-btn { display: none !important; }
-  .hero { align-items: center; text-align: center; padding: 0; gap: 2px; }
-  .hero .label { font-size: 12px; }
-  .hero .count { font-size: 36px; }
-  .hero .sub { font-size: 12px; line-height: 1.35; }
-}
+.app p { margin-top: 8px; }
+.app .main { display: block; margin-top: 16px; }
+.app .plain { display: inline-block; margin-top: 16px; color: var(--fg); font-size: 15px; text-underline-offset: 4px; }
 </style>
 </head>
 <body>
+<main>
+  <h1 id="today"></h1>
+  <div class="count" id="count"></div>
+  <p class="until" id="until">시간표를 불러오는 중이에요.</p>
 
-<div class="wrap">
-  <div class="top"><b id="today">10월 19일 월요일</b><span>2026-2학기</span></div>
+  <div class="days" id="days"></div>
+  <ul class="list" id="list"></ul>
 
-  <section class="hero" id="hero" aria-live="polite">
-    <div class="label" id="heroLabel">등교 출발까지</div>
-    <div class="count" id="heroCount">--:--</div>
-    <div class="sub" id="heroSub"></div>
-    <button class="go-btn" id="goBtn" type="button" aria-pressed="false">출발했어요</button>
+  <section class="app">
+    <h2>폰에서 알람으로 울리기</h2>
+    <p class="muted">내려받은 파일을 눌러 설치하고, 앱을 한 번 열어 알림을 허용해 주세요. 시간표가 바뀌면 앱이 알아서 받아 가요.</p>
+    <a class="main" href="https://github.com/korassaultrifle/school-alarm/releases/download/phone-latest/school-alarm-phone.apk">알람 앱 내려받기</a>
+    <a class="plain" href="timetable.ics" download="timetable.ics">앱 대신 캘린더 파일 받기</a>
   </section>
 
-  <section class="list-sec">
-    <h2 id="listTitle">오늘 일정</h2>
-    <div class="list" id="list"></div>
-  </section>
-
-  <section class="week-sec">
-    <h2>이번 주 · 요일 누르면 그날 일정</h2>
-    <div class="week" id="week"></div>
-  </section>
-
-  <section class="weight-sec">
-    <h2>체중 · 체성분 · 목표 12월 26일</h2>
-    <form class="w-form" id="wForm">
-      <label for="wInput" class="sr">체중 (kg)</label>
-      <input id="wInput" type="number" inputmode="decimal" step="0.1" min="30" max="200" placeholder="체중 kg" required>
-      <label for="fInput" class="sr">체지방률 (%)</label>
-      <input id="fInput" type="number" inputmode="decimal" step="0.1" min="3" max="60" placeholder="체지방 %">
-      <label for="mInput" class="sr">골격근량 (kg)</label>
-      <input id="mInput" type="number" inputmode="decimal" step="0.1" min="10" max="80" placeholder="골격근 kg">
-      <button type="submit" id="wSave">오늘 기록</button>
+  <section id="weight">
+    <h2>체중 기록</h2>
+    <form id="form">
+      <label>체중 kg<input id="kg" type="number" inputmode="decimal" step="0.1" min="30" max="200" required></label>
+      <label>체지방 %<input id="fat" type="number" inputmode="decimal" step="0.1" min="3" max="60"></label>
+      <label>골격근 kg<input id="muscle" type="number" inputmode="decimal" step="0.1" min="10" max="80"></label>
+      <button type="submit" class="main" id="save">오늘 기록하기</button>
     </form>
-    <div class="w-stats" id="wStats"></div>
-    <svg id="wChart" class="w-chart" viewBox="0 0 320 140" role="img" aria-label="체중 변화 그래프"></svg>
-    <svg id="fChart" class="w-chart" viewBox="0 0 320 140" role="img" aria-label="체지방률 변화 그래프"></svg>
-    <p class="note" id="wNote"></p>
+    <div class="stats" id="stats"></div>
+    <figure><figcaption>체중</figcaption><svg id="kgChart" viewBox="0 0 320 140" role="img" aria-label="체중 변화 그래프"></svg></figure>
+    <figure><figcaption>체지방률</figcaption><svg id="fatChart" viewBox="0 0 320 140" role="img" aria-label="체지방률 변화 그래프"></svg></figure>
+    <p class="muted" id="note"></p>
   </section>
-
-  <section class="ics">
-    <h2>알림 넣기</h2>
-    <a href="timetable.ics" download="timetable.ics">캘린더 알림 파일 받기</a>
-    <p class="note">받은 파일을 열고 <b>삼성 캘린더</b>로 저장하면 폰과 워치에서 알림이 울려요. 학교 가는 날은 헬스 1시간 30분 전에 출발 알림, 수업은 10분 전, 과제·그림·독서·게임·식사·체중은 시작할 때, 자정엔 게임 끝 알림. 이 화면은 남은 시간 확인용이에요.</p>
-  </section>
-</div>
+</main>
 
 <script>
-const LEAD = 90; // 학교 첫 일정 몇 분 전에 출발
-const C = { go: "#ffb44a", church: "#b9a6ff", meal: "#e0b85f", scale: "#6fcf97", gym: "#e06c9f", walk: "#e06c9f", hw: "#8a8fe0", draw: "#c88ae0", read: "#7fb8e6", game: "#5f6370", bed: "#5f6370" };
-// school: 학교에서 하는 일정(출발 시각 계산에 씀)
-const ITEMS = [
-  { d: [1, 2, 3], name: "헬스", room: "학교 헬스장 · 끝나고 씻기", s: "10:30", e: "11:30", c: C.gym, school: true },
-  { d: [5],       name: "헬스", room: "학교 헬스장 · 끝나고 씻기", s: "11:30", e: "12:30", c: C.gym, school: true },
-  { d: [4], name: "자전거 15km", room: "평지 · 약 50분", s: "10:00", e: "10:50", c: C.walk, skip: ["2026-11-05"] },
-  { d: [3], name: "자전거 15km", room: "평지 · 약 50분", s: "16:00", e: "16:50", c: C.walk, skip: ["2026-11-11"] },
-  { d: [5], name: "자전거 15km", room: "평지 · 약 50분", s: "17:30", e: "18:20", c: C.walk },
-  { d: [6], name: "자전거 15km", room: "평지 · 약 50분", s: "14:30", e: "15:20", c: C.walk },
-  { d: [0], name: "달리기 5km", room: "천천히", s: "16:00", e: "16:40", c: C.walk },
-  { d: [0], name: "기상 · 씻고 바로 출발", room: "교회 10:30 도착", s: "10:00", e: "10:30", c: C.go },
-  { d: [0], name: "교회", room: "", s: "10:30", e: "15:00", c: C.church },
-  { d: [1, 2, 3, 4, 5], name: "기상", room: "", s: "08:00", e: "08:05", c: C.go },
-  { d: [3], name: "과제 (밀린 것)", room: "", s: "14:00", e: "15:30", c: C.hw, skip: ["2026-11-11"] },
-  { d: [4], name: "과제 집중", room: "마감 가까운 것부터", s: "14:00", e: "17:00", c: C.hw, skip: ["2026-11-05"] },
-  // 하루만 있는 일정 (on = 날짜)
-  { on: "2026-11-05", name: "기업탐방 · 세종텔레콤", room: "경기도 과천 · 점심 제공", s: "10:00", e: "14:00", c: "#e0b85f", school: true },
-  { on: "2026-11-05", name: "과제 집중", room: "마감 가까운 것부터", s: "15:30", e: "17:00", c: C.hw },
-  { on: "2026-11-05", name: "자전거 15km", room: "평지 · 약 50분", s: "17:30", e: "18:20", c: C.walk },
-  { on: "2026-11-11", name: "과제 (밀린 것)", room: "", s: "13:00", e: "14:40", c: C.hw },
-  { on: "2026-11-11", name: "진로 방탈출", room: "수봉관 8층 멀티룸", s: "15:00", e: "18:00", c: "#e0b85f" },
-  { d: [6], name: "점심", room: "단백질 먼저", s: "13:00", e: "13:30", c: C.meal },
-  { d: [0, 6], name: "저녁", room: "단백질 먼저", s: "18:30", e: "19:00", c: C.meal },
-  { d: [6], name: "그림 연습", room: "", s: "16:00", e: "17:00", c: C.draw },
-  { d: [0], name: "다음 주 마감·과제 정리", room: "", s: "21:00", e: "21:20", c: C.hw },
-  { d: [0, 6], name: "야식 금지", room: "", s: "22:30", e: "22:35", c: C.game },
-  { d: [1], name: "ICT시대의 디자인씽킹", room: "수리관 (A)-501", s: "12:00", e: "14:50", c: "#d0766a", school: true },
-  { d: [1], name: "메타디자인",           room: "대신관 (C)-303", s: "15:00", e: "17:50", c: "#cfad5f", school: true },
-  { d: [2], name: "비주얼내러티브",       room: "대신관 (C)-306", s: "12:00", e: "14:50", c: "#94ad64", school: true },
-  { d: [2], name: "3D컴퓨터그래픽스II",   room: "대신관 (C)-302", s: "15:00", e: "17:50", c: "#6fb3a6", school: true },
-  { d: [3], name: "자기계발과 Life DESIGN", room: "강의실 미정",  s: "12:00", e: "12:50", c: "#6b8fca", school: true },
-  { d: [5], name: "인터페이스디자인",     room: "대신관 (C)-303", s: "13:00", e: "15:50", c: "#d9965a", school: true },
-  { d: [1, 2, 3, 4, 5], name: "과제",      room: "", s: "19:30", e: "21:00", c: C.hw },
-  { d: [1, 2, 3, 4, 5], name: "그림 연습", room: "", s: "21:00", e: "22:00", c: C.draw },
-  { d: [1, 2, 3, 4, 5], name: "독서",      room: "", s: "22:00", e: "22:30", c: C.read },
-  { d: [1, 2, 3, 4, 5], name: "게임",      room: "자정에 끝 · 야식 금지", s: "22:30", e: "24:00", c: C.game },
-  { d: [1, 2, 3, 4, 5], name: "체중 재기", room: "화장실 다녀와서 · 아래에 기록", s: "08:05", e: "08:10", c: C.scale },
-  { d: [1, 2, 3, 4, 5], name: "아침", room: "단백질 먼저", s: "08:15", e: "08:35", c: C.meal },
-  { d: [1, 2, 3],       name: "점심", room: "헬스 끝 · 단백질 먼저", s: "11:35", e: "11:55", c: C.meal },
-  { d: [4],             name: "점심", room: "단백질 먼저", s: "12:00", e: "12:30", c: C.meal, skip: ["2026-11-05"] },
-  { d: [5],             name: "점심", room: "헬스 끝 · 단백질 먼저", s: "12:35", e: "12:55", c: C.meal },
-  { d: [1, 2, 3, 4, 5], name: "저녁", room: "단백질 먼저", s: "19:00", e: "19:30", c: C.meal },
-];
-const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+const KO = "일월화수목금토";
 const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toDate = s => new Date(s + "T00:00:00");
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-// 요일 d(0=일)의 오늘 또는 다가오는 날짜
-const dateFor = d => { const t = new Date(); t.setDate(t.getDate() + (d - t.getDay() + 7) % 7); return t; };
-const iso = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
-const forDay = d => {
-  const ds = iso(dateFor(d));
-  return ITEMS.filter(c => c.on ? c.on === ds : c.d.includes(d) && !(c.skip || []).includes(ds))
-    .sort((a, b) => mins(a.s) - mins(b.s));
-};
-const departOf = d => { const f = forDay(d).find(c => c.school); return f ? { at: mins(f.s) - LEAD, first: f } : null; };
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 
-let viewDay = null; // null = 오늘
+// ── 시간표: data/schedule.json을 폰 앱과 같이 써요
+let S = null;
+let picked = null; // 고른 날짜. null이면 오늘
 
-function nextStart(from) {
-  for (let i = 1; i <= 7; i++) { const d = (from + i) % 7; const f = forDay(d)[0]; if (f) return { d, ahead: i, f }; }
+function itemsOn(d) {
+  const day = iso(d), holiday = day in (S.holidays || {});
+  return S.items
+    .filter(it => it.on ? it.on === day : it.days.includes(KO[d.getDay()]) && day >= (it.from || S.from) && day <= (it.until || S.until))
+    .filter(it => !(it.skip || []).includes(day) && !(holiday && it.work))
+    .sort((a, b) => mins(a.start) - mins(b.start));
 }
 
-function setHero(cls, label, count, sub) {
-  $("hero").className = "hero" + (cls ? " " + cls : "");
-  $("heroLabel").textContent = label;
-  $("heroCount").textContent = count;
-  $("heroSub").innerHTML = sub;
-}
-
-function render() {
-  const now = new Date();
-  const today = now.getDay();
+function nextAlarm(now) {
   const nowM = now.getHours() * 60 + now.getMinutes();
-  const sec = now.getSeconds();
-  const key = "left-" + now.toDateString();
-  const left = store.get(key) === "1";
-  $("today").textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[today]}요일`;
-
-  // 큰 숫자: 등교 전이면 출발 카운트다운, 그 뒤엔 지금/다음 할 일
-  const todays = forDay(today), dep = departOf(today), btn = $("goBtn");
-  const beforeSchool = dep && nowM < mins(dep.first.s);
-  btn.hidden = !beforeSchool;
-  if (beforeSchool) {
-    btn.setAttribute("aria-pressed", left);
-    btn.textContent = left ? "출발함 ✓ (취소)" : "출발했어요";
+  for (let i = 0; i < 90; i++) {
+    const it = itemsOn(addDays(now, i)).find(it => it.ring !== "none" && (i > 0 || mins(it.start) > nowM));
+    if (it) return { it, ahead: i, left: i * 1440 + mins(it.start) - nowM };
   }
-  const cur = todays.find(c => nowM >= mins(c.s) && nowM < mins(c.e));
-  const next = todays.find(c => nowM < mins(c.s));
-  const nextTxt = c => `${c.name} <span>${c.s}</span>${c.room ? " · " + c.room : ""}`;
+  return null;
+}
 
-  if (beforeSchool && !left && nowM < dep.at) {
-    setHero("", "등교 출발까지", countdown(dep.at - nowM, sec), `<span>${hhmm(dep.at)}</span> 출발 → ${dep.first.name} <span>${dep.first.s}</span>`);
-  } else if (beforeSchool && !left) {
-    setHero("late", "지금 나가야 해요 · " + dep.first.name + "까지", countdown(mins(dep.first.s) - nowM, sec), `출발 시각 <span>${hhmm(dep.at)}</span> 지남`);
-  } else if (cur) {
-    setHero("ok", `${cur.name} 끝나기까지`, countdown(mins(cur.e) - nowM, sec), next ? "다음: " + nextTxt(next) : "오늘 마지막 일정");
-  } else if (next) {
-    setHero("", `${next.name}까지`, countdown(mins(next.s) - nowM, sec), nextTxt(next));
+function drawSchedule() {
+  const now = new Date(), today = iso(now), nowM = now.getHours() * 60 + now.getMinutes();
+  $("today").textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 ${KO[now.getDay()]}요일`;
+  if (!S) return;
+
+  const next = nextAlarm(now);
+  if (next) {
+    const d = Math.floor(next.left / 1440), h = Math.floor(next.left / 60) % 24, m = next.left % 60;
+    const parts = d ? [[d, "일"], [h, "시간"]] : [[h, "시간"], [m, "분"]];
+    $("count").innerHTML = parts.filter(([n]) => n).map(([n, u]) => `${n}<small>${u}</small>`).join("");
+    const word = next.ahead === 0 ? "" : next.ahead === 1 ? "내일 " : KO[addDays(now, next.ahead).getDay()] + "요일 ";
+    $("until").textContent = `${word}${next.it.start} ${next.it.name}까지`;
   } else {
-    const n = nextStart(today), nd = departOf(n.d);
-    const when = n.ahead === 1 ? "내일" : DAYS[n.d] + "요일";
-    setHero("free", "오늘 일정 끝", "잘 시간", nd
-      ? `${when} <span>${hhmm(nd.at)}</span> 출발 · ${nd.first.name}`
-      : `${when} <span>${n.f.s}</span> ${n.f.name}`);
+    $("count").textContent = "없음";
+    $("until").textContent = "남은 알람이 없어요. 새 시간표가 필요해요.";
   }
 
-  // 일정 목록
-  const d = viewDay ?? today;
-  const isToday = d === today;
-  $("listTitle").textContent = isToday ? "오늘 일정" : `${DAYS[d]}요일 일정`;
-  const list = forDay(d), dd = departOf(d);
-  const depRow = dd ? `<div class="cls depart${isToday && nowM >= dd.at ? " past" : ""}"><span class="bar" style="background:var(--go)"></span>
-      <div><div class="name">등교 출발</div><div class="room">${dd.first.name} ${dd.first.s} 1시간 30분 전</div></div>
-      <div class="time">${hhmm(dd.at)}</div></div>` : "";
-  const at = dd ? list.findIndex(c => mins(c.s) >= dd.at) : -1;
-  $("list").innerHTML = list.length ? list.map((c, i) => {
-    const past = isToday && nowM >= mins(c.e);
-    const live = isToday && nowM >= mins(c.s) && nowM < mins(c.e);
-    return `<div class="cls${past ? " past" : ""}"><span class="bar" style="background:${c.c}"></span>
-      <div><div class="name">${c.name}${live ? '<span class="now">지금</span>' : ""}</div>${c.room ? `<div class="room">${c.room}</div>` : ""}</div>
-      <div class="time">${c.s}–${c.e === "24:00" ? "00:00" : c.e}</div></div>`;
-  }).map((row, i) => (i === at ? depRow : "") + row).join("") : `<div class="empty">${DAYS[d]}요일은 일정이 없어요.</div>`;
-
-  // 요일 칩: 그날 출발 시각
-  $("week").innerHTML = [1, 2, 3, 4, 5, 6, 0].map(w => {
-    const x = departOf(w);
-    return `<button type="button" id="day-${w}" class="chip" data-d="${w}" aria-current="${w === d}">
-      <span>${DAYS[w]}</span><small>${x ? hhmm(x.at) : w === 0 || w === 6 ? "주말" : "공강"}</small></button>`;
+  if (picked && picked < today) picked = null;
+  const day = picked || today;
+  $("days").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
+    const d = addDays(now, i);
+    return `<button type="button" data-day="${iso(d)}" aria-pressed="${iso(d) === day}" aria-label="${d.getMonth() + 1}월 ${d.getDate()}일 ${KO[d.getDay()]}요일">${KO[d.getDay()]}<b>${d.getDate()}</b></button>`;
   }).join("");
+
+  const items = itemsOn(toDate(day)), holiday = (S.holidays || {})[day];
+  const rows = items.map(it => {
+    const past = day === today && nowM >= mins(it.end);
+    const live = day === today && nowM >= mins(it.start) && nowM < mins(it.end);
+    const quiet = it.ring === "none", loud = it.ring === "loud";
+    const note = it.note || (quiet ? `${it.end}까지` : "");
+    return `<li class="${past ? "past" : ""} ${quiet ? "quiet" : ""}"><span>${it.start}</span>
+      <span class="${loud ? "loud" : ""}">${esc(it.name)}${note ? `<span class="muted" style="font-weight:400">${esc(note)}</span>` : ""}</span>
+      ${live ? '<span class="now">지금</span>' : loud ? '<svg viewBox="0 0 24 24" role="img" aria-label="끌 때까지 울리는 알람"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15ZM10 21h4M12 3v2"/></svg>' : ""}</li>`;
+  });
+  if (holiday) rows.unshift(`<li class="muted" style="display:block">${esc(holiday)}, 알바 쉬는 날이에요.</li>`);
+  $("list").innerHTML = rows.join("") || '<li class="muted" style="display:block">이날은 알람이 없어요.</li>';
 }
 
-function countdown(m, sec) {
-  const total = m * 60 - sec;
-  if (total <= 0) return "0:00";
-  const h = Math.floor(total / 3600), mm = Math.floor(total % 3600 / 60), ss = total % 60;
-  return h ? `${h}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}` : `${mm}:${String(ss).padStart(2, "0")}`;
-}
-
-$("week").addEventListener("click", e => {
-  const b = e.target.closest(".chip"); if (!b) return;
-  const d = Number(b.dataset.d);
-  viewDay = d === new Date().getDay() ? null : d;
-  render();
-});
-$("goBtn").addEventListener("click", () => {
-  const key = "left-" + new Date().toDateString();
-  store.set(key, store.get(key) === "1" ? null : "1");
-  render();
+$("days").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b) { picked = b.dataset.day; drawSchedule(); }
 });
 
-// ── 체중·체성분 기록 (이 폰 브라우저에만 저장) ──
-// 시작: 10/26 워치 측정. 목표: 근육 그대로 두고 지방만 빼기
+// ── 체중 기록 (이 폰 브라우저에만 저장). 시작: 10/26 측정
 const START = { date: "2026-10-26", kg: 0, fat: 0, muscle: 0 };
 const GOAL = { date: "2026-12-26", kg: 0, fat: 0 };
-const dayMs = 864e5, toDate = s => new Date(s + "T00:00:00");
-const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const DAY = 864e5;
+
 function loadW() {
   let w = {};
   try { w = JSON.parse(store.get("weights") || "{}"); } catch {}
@@ -323,73 +197,92 @@ function loadW() {
   return w;
 }
 function avg7(w, upto, key = "kg") {
-  const xs = Object.entries(w).filter(([d, v]) => d <= upto && toDate(upto) - toDate(d) < 7 * dayMs && v[key] != null).map(([, v]) => v[key]);
+  const xs = Object.entries(w).filter(([d, v]) => d <= upto && toDate(upto) - toDate(d) < 7 * DAY && v[key] != null).map(([, v]) => v[key]);
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 }
 const latest = (w, key) => { const d = Object.keys(w).sort().reverse().find(d => w[d][key] != null); return d ? w[d][key] : null; };
 const sign = v => (v > 0 ? "+" : "") + v.toFixed(1);
 
-function chart(el, w, key, lo, hi, ticks, startV, goalV, unit) {
-  const X0 = 30, X1 = 312, Y0 = 10, Y1 = 120;
-  const span = toDate(GOAL.date) - toDate(START.date);
-  const x = d => X0 + (X1 - X0) * (toDate(d) - toDate(START.date)) / span;
+function chart(el, w, key, lo, hi, ticks, unit) {
+  // 목표일이 지나면 방학 끝까지 이어서 그려요
+  const today = iso(new Date());
+  const last = today <= GOAL.date ? GOAL.date : today <= "2027-02-28" ? "2027-02-28" : today;
+  const X0 = 34, X1 = 316, Y0 = 8, Y1 = 118;
+  const x = d => X0 + (X1 - X0) * (toDate(d) - toDate(START.date)) / (toDate(last) - toDate(START.date));
   const y = v => Y0 + (Y1 - Y0) * (hi - Math.min(hi, Math.max(lo, v))) / (hi - lo);
-  let g = "";
-  for (const t of ticks) g += `<line x1="${X0}" x2="${X1}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="2" y="${y(t) + 3}">${t}${unit}</text>`;
-  g += `<text x="${X0}" y="135">10/26</text><text x="${X1}" y="135" text-anchor="end">12/26</text>`;
-  g += `<line x1="${x(START.date)}" y1="${y(startV)}" x2="${x(GOAL.date)}" y2="${y(goalV)}" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
-  const days = Object.keys(w).sort().filter(d => d >= START.date && d <= GOAL.date && w[d][key] != null);
+  const md = s => `${Number(s.slice(5, 7))}/${Number(s.slice(8))}`;
+  let g = ticks.map(t => `<line x1="${X0}" x2="${X1}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="0" y="${y(t) + 4}">${t}${unit}</text>`).join("");
+  g += `<text x="${X0}" y="136">${md(START.date)}</text><text x="${X1}" y="136" text-anchor="end">${md(last)}</text>`;
+  g += `<polyline points="${x(START.date)},${y(START[key])} ${x(GOAL.date)},${y(GOAL[key])} ${X1},${y(GOAL[key])}" fill="none" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
+  const days = Object.keys(w).sort().filter(d => d >= START.date && d <= last && w[d][key] != null);
   if (days.length) {
+    const end = days[days.length - 1];
     g += days.map(d => `<circle cx="${x(d).toFixed(1)}" cy="${y(w[d][key]).toFixed(1)}" r="2.5" fill="var(--muted)"/>`).join("");
     g += `<polyline points="${days.map(d => `${x(d).toFixed(1)},${y(avg7(w, d, key)).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--done)" stroke-width="2.5" stroke-linejoin="round"/>`;
-    const e = days[days.length - 1];
-    g += `<circle cx="${x(e).toFixed(1)}" cy="${y(avg7(w, e, key)).toFixed(1)}" r="4" fill="var(--done)"/>`;
+    g += `<circle cx="${x(end).toFixed(1)}" cy="${y(avg7(w, end, key)).toFixed(1)}" r="4" fill="var(--done)"/>`;
   }
   el.innerHTML = g;
 }
 
-function renderWeight() {
-  const w = loadW(), today = ymd(new Date()), t0 = w[today] || {};
-  for (const [id, k] of [["wInput", "kg"], ["fInput", "fat"], ["mInput", "muscle"]])
-    if (t0[k] != null && document.activeElement !== $(id) && !$(id).value) $(id).value = t0[k];
+function drawWeight() {
+  const w = loadW(), today = iso(new Date()), t0 = w[today] || {};
+  for (const k of ["kg", "fat", "muscle"])
+    if (t0[k] != null && document.activeElement !== $(k) && !$(k).value) $(k).value = t0[k];
 
   const kg = avg7(w, today) ?? latest(w, "kg") ?? START.kg;
   const fat = latest(w, "fat") ?? START.fat;
   const mus = latest(w, "muscle") ?? START.muscle;
-  const dFat = fat - START.fat, dMus = mus - START.muscle;
-  $("wStats").innerHTML = `<div><small>체중 7일 평균</small><b>${kg.toFixed(1)}kg</b><small>${sign(kg - START.kg)}</small></div>
-    <div><small>체지방률</small><b class="${dFat <= 0 ? "good" : "bad"}">${fat.toFixed(1)}%</b><small>${sign(dFat)}%p</small></div>
-    <div><small>골격근량</small><b class="${dMus >= -0.5 ? "good" : "bad"}">${mus.toFixed(1)}kg</b><small>${dMus >= -0.5 ? "유지 중" : "줄었어요"}</small></div>`;
+  const dKg = kg - START.kg, dFat = fat - START.fat, dMus = mus - START.muscle;
+  $("stats").innerHTML = `<div><b>${kg.toFixed(1)}kg</b><span class="muted">체중 ${sign(dKg)}</span></div>
+    <div><b class="${dFat <= 0 ? "good" : "bad"}">${fat.toFixed(1)}%</b><span class="muted">체지방 ${sign(dFat)}</span></div>
+    <div><b class="${dMus >= -0.5 ? "good" : "bad"}">${mus.toFixed(1)}kg</b><span class="muted">골격근 ${sign(dMus)}</span></div>`;
 
-  const left = Math.max(0, Math.ceil((toDate(GOAL.date) - toDate(today)) / dayMs));
-  $("wNote").textContent = !Object.keys(w).length
-    ? "아침에 화장실 다녀와서 워치로 체성분을 재고 세 숫자를 넣어 주세요. 체중만 넣어도 돼요. 이 폰 브라우저에만 저장돼요."
+  const left = Math.ceil((toDate(GOAL.date) - toDate(today)) / DAY);
+  $("note").textContent = !Object.keys(w).length
+    ? "아침에 화장실 다녀와서 잰 체중을 넣어 주세요. 체지방과 골격근은 잰 날만 넣으면 돼요. 이 폰 브라우저에만 저장돼요."
     : dMus < -0.5
-      ? `근육이 ${(-dMus).toFixed(1)}kg 줄었어요. 단백질을 더 먹고 헬스 무게를 유지하세요. 목표까지 ${left}일.`
-      : `목표까지 ${left}일. 하루 숫자는 물 때문에 흔들려요. 초록 선(7일 평균)을 보세요.`;
+      ? `근육이 ${(-dMus).toFixed(1)}kg 줄었어요. 단백질을 더 먹고 근력 운동을 거르지 마세요.`
+      : left > 0
+        ? `목표 ${GOAL.kg}kg, 체지방 ${GOAL.fat}%까지 ${left}일 남았어요. 하루 숫자는 물 때문에 흔들리니 초록 선(7일 평균)을 보세요.`
+        : `10월 26일보다 ${Math.abs(dKg).toFixed(1)}kg ${dKg <= 0 ? "줄었어요" : "늘었어요"}. 하루 숫자는 물 때문에 흔들리니 초록 선(7일 평균)을 보세요.`;
 
-  chart($("wChart"), w, "kg", 0, 100, [], START.kg, GOAL.kg, "");
-  chart($("fChart"), w, "fat", 0, 100, [], START.fat, GOAL.fat, "%");
+  chart($("kgChart"), w, "kg", 0, 100, [], "");
+  chart($("fatChart"), w, "fat", 0, 100, [], "%");
 }
-$("wForm").addEventListener("submit", e => {
+
+$("form").addEventListener("submit", e => {
   e.preventDefault();
   const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? Math.round(v * 10) / 10 : null; };
-  const kg = num("wInput"); if (!(kg > 30 && kg < 200)) return;
+  const kg = num("kg");
+  if (!(kg > 30 && kg < 200)) return;
   const entry = { kg };
-  const fat = num("fInput"), muscle = num("mInput");
-  if (fat != null) entry.fat = fat;
-  if (muscle != null) entry.muscle = muscle;
-  const w = loadW(); w[ymd(new Date())] = entry;
+  for (const k of ["fat", "muscle"]) if (num(k) != null) entry[k] = num(k);
+  const w = loadW();
+  w[iso(new Date())] = entry;
   store.set("weights", JSON.stringify(w));
-  $("wSave").textContent = "저장됨";
-  setTimeout(() => { $("wSave").textContent = "오늘 기록"; }, 1500);
+  $("save").textContent = "저장했어요";
+  setTimeout(() => { $("save").textContent = "오늘 기록하기"; }, 1500);
   document.activeElement.blur();
-  renderWeight();
+  drawWeight();
 });
 
-render();
-renderWeight();
-setInterval(render, 1000);
+async function loadSchedule() {
+  try {
+    const res = await fetch("data/schedule.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error(res.status);
+    S = await res.json();
+  } catch {
+    if (!S) $("until").textContent = "시간표를 불러오지 못했어요. 인터넷을 확인하고 다시 열어 주세요.";
+  }
+  drawSchedule();
+}
+
+drawSchedule();
+drawWeight();
+loadSchedule().then(() => { if (location.hash === "#weight") $("weight").scrollIntoView(); });
+let minute = new Date().getMinutes();
+setInterval(() => { const m = new Date().getMinutes(); if (m !== minute) { minute = m; drawSchedule(); } }, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadSchedule(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>

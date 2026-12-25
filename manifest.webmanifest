@@ -1,7 +1,7 @@
 {
-  "name": "등교 알리미",
-  "short_name": "등교",
-  "description": "출발 시각과 다음 할 일까지 남은 시간",
+  "name": "하루 알리미",
+  "short_name": "하루 알리미",
+  "description": "다음 알람과 오늘 일정, 체중 기록",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
