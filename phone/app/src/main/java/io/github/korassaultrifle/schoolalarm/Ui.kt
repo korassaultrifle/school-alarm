@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.Gravity
@@ -97,4 +98,14 @@ fun Context.block(text: String, size: Float, back: Int, height: Int, semi: Boole
     setPadding(dp(24), dp(8), dp(24), dp(8))
     background = RippleDrawable(ColorStateList.valueOf(ink and 0x33FFFFFF), ColorDrawable(back), null)
     setOnClickListener { onClick() }
+}
+
+/** 가운데 글자의 둥근 버튼 */
+fun Context.pill(text: String, size: Float, back: Int, height: Int, onClick: () -> Unit) = block(text, size, back, height, onClick = onClick).apply {
+    gravity = Gravity.CENTER
+    val shape = GradientDrawable().apply {
+        setColor(back)
+        cornerRadius = dp(22).toFloat()
+    }
+    background = RippleDrawable(ColorStateList.valueOf(inkOn(back) and 0x33FFFFFF), shape, null)
 }

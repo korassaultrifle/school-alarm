@@ -38,8 +38,8 @@ def shot(name):
         f.write(adb("exec-out", "screencap", "-p", raw=True))
 
 
-def whole(top, bottom):
-    """화면 높이의 top~bottom%에 있는 큰 글자가 오른쪽 끝까지 보이는지. 내용은 맞는데 끝 글자가 잘려 보인 적이 있어요"""
+def whole(top, bottom, least):
+    """화면 높이의 top~bottom%에 있는 큰 글자가 least(dp)까지 뻗는지. 내용은 맞는데 끝 글자가 잘려 보인 적이 있어요"""
     raw = adb("exec-out", "screencap", raw=True)
     w, h = struct.unpack("<II", raw[:8])
     px = raw[len(raw) - w * h * 4:]
@@ -50,8 +50,9 @@ def whole(top, bottom):
             if row[x * 4] < 100:  # 밝은 바탕 위의 검은 글자
                 right = x
                 break
-    print(f"   글자의 오른쪽 끝 {right}/{w}", flush=True)
-    return right > w * 0.85
+    right = right * 160 / int(re.findall(r"\d+", sh("wm density"))[-1])
+    print(f"   글자의 오른쪽 끝 {right:.0f}dp", flush=True)
+    return right > least
 
 
 def ui():
@@ -158,7 +159,7 @@ def boot():
 boot()
 sh("settings put global auto_time 0; settings put global auto_time_zone 0; settings put system time_12_24 24")
 sh("cmd alarm set-timezone Asia/Seoul")
-sh("settings put secure immersive_mode_confirmations confirmed")
+sh("settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1")
 print("안드로이드", sh("getprop ro.build.version.release").strip(), "API", sh("getprop ro.build.version.sdk").strip())
 print(adb("install", "-r", "school-alarm-phone.apk"))
 
@@ -224,7 +225,7 @@ def day():
     check("07:00 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
     wait(2)
     shot("05_기상")
-    check("07:00이 다 보임", whole(11, 23))
+    check("07:00이 다 보임", whole(9, 24, 275))
     sh("input keyevent KEYCODE_BACK")
     wait(2)
     check("뒤로 가기로는 안 꺼짐", ringing())
@@ -298,7 +299,7 @@ def day():
     down()
     check("이날은 알바 쉬기 누름", tap("이날은 알바 쉬기"))
     shot("13_쉬는날")
-    check("1일 11시간 뒤가 다 보임", whole(9, 16))
+    check("1일 11시간 뒤가 다 보임", whole(7, 16, 300))
     whens = scheduled()
     check("쉬는 날 알람이 빠짐", not any(w.startswith("2027-01-04") for w in whens) and "2027-01-05 07:00:00" in whens, whens[:4])
     check("되돌리기", tap("다시 출근하는 날로 바꾸기") and "2027-01-04 07:00:00" in scheduled(), scheduled()[:4])
@@ -339,7 +340,7 @@ def reboot():
     check("잠금 화면 위에 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
     wait(2)
     shot("14_재부팅뒤_잠금")
-    check("07:00이 다 보임", whole(11, 23))
+    check("07:00이 다 보임", whole(9, 24, 275))
     check("잠금을 안 풀고도 끌 수 있음", tap("일어났어요") and not ringing())
 
 
@@ -355,6 +356,7 @@ def galaxy():
         check(f"07:00 울림 ({name})", until(lambda: ringing() and "AlarmActivity" in top(), 60), top())
         wait(2)
         shot(f"20_갤럭시_{name}_기상")
+        check(f"07:00이 다 보임 ({name})", whole(9, 28, 275))
         check(f"일어났어요 누름 ({name})", tap("일어났어요"))
         sh("input keyevent KEYCODE_SLEEP")
         set_time("2026-12-28 07:29:45")

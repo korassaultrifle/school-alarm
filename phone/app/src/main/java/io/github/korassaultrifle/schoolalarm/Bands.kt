@@ -53,15 +53,14 @@ class Bands(
             }
             flush()
             val view = if (b.inner.isEmpty()) {
-                // 오래 걸리는 일정일수록 띠가 두꺼워요
-                band(b.item, (62 + (b.item.end - b.item.start - 10).coerceAtLeast(0) / 4).coerceAtMost(120), wide)
+                band(b.item, wide)
             } else {
                 val inner = ctx.column()
                 fill(inner, b.inner.map { Band(it) }, wide - ctx.dp(24))
                 ctx.column().apply {
                     setBackgroundColor(back(b.item))
-                    setPadding(0, 0, 0, ctx.dp(26))
-                    addView(band(b.item, 74, wide), ctx.params(width = MATCH_PARENT))
+                    setPadding(0, 0, 0, ctx.dp(20))
+                    addView(band(b.item, wide), ctx.params(width = MATCH_PARENT))
                     addView(inner, ctx.params(left = 24, width = MATCH_PARENT))
                 }
             }
@@ -76,11 +75,11 @@ class Bands(
         isFocusable = true
         setOnClickListener { onShowPast(true) }
         old.forEach { one ->
-            addView(View(ctx).apply { setBackgroundColor(one.color) }, LinearLayout.LayoutParams(MATCH_PARENT, ctx.dp(9)))
+            addView(View(ctx).apply { setBackgroundColor(one.color) }, LinearLayout.LayoutParams(MATCH_PARENT, ctx.dp(7)))
         }
     }
 
-    private fun band(it: Item, height: Int, wide: Int): View {
+    private fun band(it: Item, wide: Int): View {
         val ink = ink(it)
         val time = ctx.label(hhmm(it.start), 21f, ink).apply { minWidth = ctx.dp(78) }
         val name = ctx.label(it.name, 21f, ink, semi = true)
@@ -106,7 +105,7 @@ class Bands(
         }
         return LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = ctx.dp(height)
+            minimumHeight = ctx.dp(64)
             setPadding(ctx.dp(24), ctx.dp(12), ctx.dp(24), ctx.dp(12))
             setBackgroundColor(back(it))
             addView(time)

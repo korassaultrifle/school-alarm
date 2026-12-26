@@ -28,7 +28,7 @@
 | `start`, `end` | `"07:00"` |
 | `ring` | `"loud"` 끌 때까지 울림, 안 쓰면 알림 한 번, `"none"` 목록에만 |
 | `button` | `loud` 알람을 끄는 버튼의 글자 |
-| `color` | 띠 색. `colors`에 있는 이름. 이어지는 일정끼리는 다른 색으로 |
+| `color` | 띠 색. `colors`에 아침부터 밤까지 차례로 적힌 이름. 시작 시각에 맞는 걸 고르고, 이어지는 일정끼리는 다른 색으로 |
 | `work` | `true`면 공휴일(`holidays`)과 앱에서 쉬기로 한 날에 빠짐 |
 | `from`, `until`, `skip` | 이 일정만 기간이 다르거나 빠지는 날이 있을 때 |
 
@@ -36,4 +36,4 @@
 
 `phone/`을 고쳐 올리면 GitHub Actions가 시간표 검사, APK 빌드, 가상 폰(안드로이드 14, 16)에서 알람이 울리는지 확인까지 합니다. `main`이면 릴리스 `phone-latest`의 APK도 바뀝니다.
 
-화면은 하루를 일정마다 한 색으로 나눈 띠입니다. 웹과 폰 앱이 같은 모양이라 한쪽을 고치면 다른 쪽도 맞춥니다. 폰 앱 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)(SIL Open Font License)이고 빌드할 때 받습니다.
+화면은 하루를 일정마다 나눈 띠이고, 색은 그 시각의 하늘(아침 살구색, 낮 하늘색, 저녁 노을색, 밤 남색)입니다. 웹과 폰 앱이 같은 모양이라 한쪽을 고치면 다른 쪽도 맞춥니다. 폰 앱 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)(SIL Open Font License)이고 빌드할 때 받습니다.

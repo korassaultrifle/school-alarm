@@ -40,11 +40,11 @@ data class AlarmEvent(
     val loud: Boolean = false,
     val button: String = "끄기",
     val link: String = "",
-    val color: Int = YELLOW,
+    val color: Int = DAWN,
 )
 
-const val YELLOW = 0xFFF8C914.toInt()
-const val SAND = 0xFFCFCABD.toInt()
+const val DAWN = 0xFFF8CF9C.toInt()
+const val SKY = 0xFFDBE8F0.toInt()
 private const val INK = 0xFF151515.toInt()
 private const val WHITE = 0xFFFFFFFF.toInt()
 
@@ -196,7 +196,7 @@ class Schedule(
 
         /** 색이 잘못 적혀 있어도 알람은 울려야 하니 기본색으로 */
         private fun color(hex: String): Int =
-            if (hex.length == 7) hex.drop(1).toIntOrNull(16)?.let { it or 0xFF000000.toInt() } ?: SAND else SAND
+            if (hex.length == 7) hex.drop(1).toIntOrNull(16)?.let { it or 0xFF000000.toInt() } ?: SKY else SKY
 
         private fun date(o: JSONObject, key: String): LocalDate? =
             o.optString(key).ifEmpty { null }?.let { LocalDate.parse(it) }

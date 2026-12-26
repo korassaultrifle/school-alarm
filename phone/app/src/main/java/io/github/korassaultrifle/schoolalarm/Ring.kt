@@ -22,8 +22,9 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
-import android.util.TypedValue.COMPLEX_UNIT_DIP
+import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -228,48 +229,41 @@ class AlarmActivity : Screen() {
         draw()
     }
 
-    /** 화면 전체가 그 일정의 색. 시각과 이름을 폭에 꽉 차게 쓰고, 아래쪽은 통째로 끄는 버튼이에요 */
+    /** 화면 전체가 그 일정의 색. 위에는 시각과 이름, 아래에는 끄는 버튼이에요 */
     private fun draw() {
         val ev = RingService.current ?: return finish() // 이미 끈 알람
         val ink = inkOn(ev.color)
-        val paper = getColor(R.color.paper)
-        val words = ev.title.split(" ")
+        val dark = ink == Color.WHITE
 
-        val top = column().apply { setPadding(dp(20), dp(16), dp(20), dp(20)) }
+        val top = column().apply { setPadding(dp(28), dp(48), dp(28), dp(20)) }
         top.addView(TextClock(this).apply {
             format24Hour = "HH:mm"
             format12Hour = "HH:mm"
             typeface = Type.semi(context)
             fontFeatureSettings = "tnum"
-            letterSpacing = -0.06f
+            letterSpacing = -0.055f
             includeFontPadding = false
             maxLines = 1
             setTextColor(ink)
-            fit("00:00", wide = resources.displayMetrics.widthPixels - dp(40), max = 400)
+            fit("00:00", wide = resources.displayMetrics.widthPixels - dp(56), max = 112)
         })
-        top.addView(label(words.joinToString("\n"), 40f, ink, semi = true).apply {
-            letterSpacing = -0.05f
-            setLineSpacing(0f, 0.9f)
-            maxLines = words.size
-            setAutoSizeTextTypeUniformWithConfiguration(32, 240, 2, COMPLEX_UNIT_DIP)
-        }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        if (ev.note.isNotEmpty()) top.addView(label(ev.note, 24f, ink), params(top = 8))
+        top.addView(label(ev.title, 42f, ink, semi = true).apply { letterSpacing = -0.03f }, params(top = 14))
+        if (ev.note.isNotEmpty()) top.addView(label(ev.note, 21f, ink), params(top = 8))
 
         val root = column().apply { setBackgroundColor(ev.color) }
         root.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        root.addView(block(ev.button, 36f, getColor(R.color.ink), 168) {
+        root.addView(pill(ev.button, 27f, getColor(if (dark) R.color.paper else R.color.ink), 92) {
             startService(RingService.intent(this, RingService.STOP))
-        }, params(width = MATCH_PARENT))
-        root.addView(block("5분 뒤 다시 울리기", 21f, paper, 104) {
+        }, params(left = 20, width = MATCH_PARENT).apply { rightMargin = dp(20) })
+        root.addView(block("5분 뒤 다시 울리기", 18f, ev.color, 74) {
             startService(RingService.intent(this, RingService.AGAIN))
-        }, params(width = MATCH_PARENT))
+        }.apply { gravity = Gravity.CENTER }, params(width = MATCH_PARENT).apply { bottomMargin = dp(14) })
         setContentView(root)
 
         window.statusBarColor = ev.color
-        window.navigationBarColor = paper
-        window.insetsController?.setSystemBarsAppearance(
-            if (ink == Color.WHITE) 0 else APPEARANCE_LIGHT_STATUS_BARS, APPEARANCE_LIGHT_STATUS_BARS,
-        )
+        window.navigationBarColor = ev.color
+        val light = APPEARANCE_LIGHT_STATUS_BARS or APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
     }
 
     @Deprecated("뒤로 가기로는 안 꺼져요. 버튼을 눌러야 꺼져요")

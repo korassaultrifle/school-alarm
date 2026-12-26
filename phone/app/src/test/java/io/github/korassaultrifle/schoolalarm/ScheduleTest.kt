@@ -119,14 +119,14 @@ class ScheduleTest {
     }
 
     @Test fun `색이 없거나 잘못돼도 시간표는 읽는다`() {
-        assertEquals(SAND, small().itemsOn(LocalDate.parse("2026-12-26")).single().color)
+        assertEquals(SKY, small().itemsOn(LocalDate.parse("2026-12-26")).single().color)
         fun one(colors: String) = Schedule.parse("""{ "from": "2026-12-26", "until": "2027-01-10", "colors": $colors,
             "items": [{ "name": "x", "color": "파랑", "days": "토", "start": "07:00", "end": "08:00", "ring": "loud" }] }""")
         val sat = LocalDate.parse("2026-12-26")
         assertEquals(0xFF2B5FD0.toInt(), one("""{ "파랑": "#2b5fd0" }""").itemsOn(sat).single().color)
         assertEquals(0xFF2B5FD0.toInt(), one("""{ "파랑": "#2b5fd0" }""").eventsAfter(sat.atStartOfDay()).single().color)
-        assertEquals(SAND, one("""{ "파랑": "blue!!!" }""").itemsOn(sat).single().color)
-        assertEquals(SAND, one("{}").itemsOn(sat).single().color)
+        assertEquals(SKY, one("""{ "파랑": "blue!!!" }""").itemsOn(sat).single().color)
+        assertEquals(SKY, one("{}").itemsOn(sat).single().color)
     }
 
     @Test fun `겹치는 일정은 먼저 시작한 띠 안에`() {
@@ -151,7 +151,7 @@ class ScheduleTest {
 
     @Test fun `남은 시간과 글자색`() {
         assertEquals(listOf("5분 뒤", "1시간 뒤", "7시간 32분 뒤", "1일 뒤", "2일 3시간 뒤"), listOf(5L, 60, 452, 1450, 3065).map { remaining(it) })
-        assertEquals(0xFF151515.toInt(), inkOn(YELLOW))
+        assertEquals(0xFF151515.toInt(), inkOn(DAWN))
         assertEquals(0xFFFFFFFF.toInt(), inkOn(0xFF2B5FD0.toInt()))
     }
 

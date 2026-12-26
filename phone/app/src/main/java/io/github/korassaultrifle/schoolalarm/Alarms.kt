@@ -153,7 +153,7 @@ fun Intent.event(): AlarmEvent? {
     return AlarmEvent(
         LocalDateTime.parse(at), getStringExtra("title") ?: "알람", getStringExtra("note") ?: "",
         getBooleanExtra("loud", false), getStringExtra("button") ?: "끄기", getStringExtra("link") ?: "",
-        getIntExtra("color", YELLOW),
+        getIntExtra("color", DAWN),
     )
 }
 

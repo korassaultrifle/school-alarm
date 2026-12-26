@@ -108,7 +108,7 @@ class MainActivity : Screen() {
     private fun build() {
         val paper = getColor(R.color.paper)
         val col = column().apply { setPadding(0, dp(24), 0, dp(40)) }
-        count = label("", 72f, semi = true).apply {
+        count = label("", 60f, semi = true).apply {
             letterSpacing = -0.045f
             fontFeatureSettings = null
             maxLines = 1
@@ -116,13 +116,13 @@ class MainActivity : Screen() {
         col.addView(count, params(width = MATCH_PARENT))
         until = label("", 22f).apply { setPadding(dp(24), 0, dp(24), 0) }
         col.addView(until, params(top = 2, width = MATCH_PARENT))
-        again = block("", 17f, YELLOW, 60) { Alarms.cancelLater(this); draw() }
+        again = block("", 17f, DAWN, 60) { Alarms.cancelLater(this); draw() }
         col.addView(again, params(top = 24, width = MATCH_PARENT))
 
         setup = column()
         col.addView(setup, params(width = MATCH_PARENT))
 
-        days = LinearLayout(this).apply { setPadding(dp(24), dp(24), dp(24), dp(28)) }
+        days = LinearLayout(this).apply { setPadding(dp(24), dp(22), dp(24), dp(22)) }
         col.addView(days, params(width = MATCH_PARENT))
         list = column()
         col.addView(list, params(width = MATCH_PARENT))
@@ -181,7 +181,7 @@ class MainActivity : Screen() {
 
     private fun drawNext(today: LocalDate, next: AlarmEvent?, left: String?) {
         count.text = left ?: "없음"
-        count.fit(count.text.toString(), wide = resources.displayMetrics.widthPixels - dp(48), max = 72)
+        count.fit(count.text.toString(), wide = resources.displayMetrics.widthPixels - dp(48), max = 60)
         count.setPadding((dp(24) - count.textSize * 0.05f).toInt(), 0, 0, 0) // 큰 글자는 왼쪽 여백이 커 보여서 아랫줄에 맞춰요
         until.text = if (next == null) "남은 알람이 없어요. 새 시간표가 필요해요." else {
             val word = when (val d = next.at.toLocalDate()) {
@@ -208,7 +208,7 @@ class MainActivity : Screen() {
                 contentDescription = longDate(d)
                 setOnClickListener { day = d; showPast = false; draw() }
             }
-            cell.addView(Strip(this, schedule.stripes(d, off)), LinearLayout.LayoutParams(MATCH_PARENT, dp(62)))
+            cell.addView(Strip(this, schedule.stripes(d, off)), LinearLayout.LayoutParams(MATCH_PARENT, dp(54)))
             cell.addView(label("${weekday(d, TextStyle.SHORT)} ${d.dayOfMonth}", 14f, getColor(if (on) R.color.ink else R.color.muted), semi = on).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
                 maxLines = 1
@@ -234,7 +234,7 @@ class MainActivity : Screen() {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(label(text, 19f, Color.WHITE), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                 addView(block("켜기", 19f, ink, 56, onClick = fix).apply {
-                    setTextColor(YELLOW)
+                    setTextColor(DAWN)
                     setPadding(dp(20), 0, 0, 0)
                     contentDescription = "$text 켜기"
                 })
