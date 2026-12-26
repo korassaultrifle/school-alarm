@@ -1,6 +1,6 @@
 """가상 폰의 시계를 돌려 가며 알람이 울리는지 확인하고 화면을 shots/에 남겨요.
 
-쓰는 법: phone_check.py day | ignore | reboot (셋을 동시에 돌려서 시간을 줄여요)
+쓰는 법: phone_check.py day | ignore | reboot | galaxy (동시에 돌려서 시간을 줄여요)
 """
 import datetime
 import os
@@ -343,7 +343,36 @@ def reboot():
     check("잠금을 안 풀고도 끌 수 있음", tap("일어났어요") and not ringing())
 
 
-{"day": day, "ignore": ignore, "reboot": reboot}[PART]()
+def galaxy():
+    # 갤럭시 S 화면 크기(360x780)에 다크 모드, 글자 크기 보통과 크게
+    sh("wm size 1080x2340; wm density 480; cmd uimode night yes")
+    for scale, name in (("1.0", "보통"), ("1.3", "크게")):
+        sh(f"settings put system font_scale {scale}")
+        set_time("2026-12-28 06:50:00")
+        ready()
+        sh("input keyevent KEYCODE_SLEEP")
+        set_time("2026-12-28 06:59:45")
+        check(f"07:00 울림 ({name})", until(lambda: ringing() and "AlarmActivity" in top(), 60), top())
+        wait(2)
+        shot(f"20_갤럭시_{name}_기상")
+        check(f"일어났어요 누름 ({name})", tap("일어났어요"))
+        sh("input keyevent KEYCODE_SLEEP")
+        set_time("2026-12-28 07:29:45")
+        check(f"07:30 울림 ({name})", until(lambda: ringing() and "AlarmActivity" in top(), 60), top())
+        wait(2)
+        shot(f"21_갤럭시_{name}_출발")
+        check(f"출발했어요 누름 ({name})", tap("출발했어요"))
+        set_time("2026-12-28 12:50:00")
+        awake()
+        sh(f"am force-stop {PKG}")
+        sh(f"am start -W -n {PKG}/.MainActivity")
+        wait(5)
+        shot(f"22_갤럭시_{name}_낮")
+        down()
+        shot(f"23_갤럭시_{name}_낮_아래")
+
+
+{"day": day, "ignore": ignore, "reboot": reboot, "galaxy": galaxy}[PART]()
 
 print("\n로그\n" + "\n".join(x for x in adb("logcat", "-d", "-s", "HaruAlarm:*", "AndroidRuntime:E").splitlines()[-300:]))
 print("\n실패:", failed or "없음")
