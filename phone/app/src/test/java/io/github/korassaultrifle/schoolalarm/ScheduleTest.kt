@@ -98,6 +98,15 @@ class ScheduleTest {
         assertTrue(s.eventsAfter(LocalDateTime.parse("2026-12-26T00:00"), muted = s.alarms(mon).map { it.key }.toSet()).isEmpty())
     }
 
+    @Test fun `전날 밤 일정은 다음 날 출근할 때만`() {
+        val s = small(""", { "name": "점심 싸기", "days": "일월화수목", "start": "22:00", "end": "22:10", "eve": true }""")
+        fun has(d: String, vararg off: String) = s.itemsOn(LocalDate.parse(d), off.map { LocalDate.parse(it) }.toSet()).any { it.name == "점심 싸기" }
+        assertTrue(has("2026-12-28"))
+        assertTrue(!has("2026-12-31")) // 다음 날이 새해 첫날
+        assertTrue(!has("2026-12-28", "2026-12-29")) // 다음 날을 쉬기로 함
+        assertTrue(has("2026-12-29", "2026-12-29")) // 오늘은 쉬어도 내일은 출근
+    }
+
     @Test fun `켜고 끄는 목록에 모든 알람이 한 줄씩 있다`() {
         val from = LocalDate.parse("2026-12-28")
         val all = real.alarms(from)

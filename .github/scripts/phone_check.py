@@ -70,7 +70,21 @@ def texts():
     return [n.get("text") for n in ui().iter("node") if n.get("text")]
 
 
+def calm():
+    """가상 폰의 홈 화면이 느려서 뜨는 안내창을 닫아요. 우리 앱을 가려서 시험이 틀린 적이 있어요"""
+    for _ in range(3):
+        nodes = list(ui().iter("node"))
+        wait_button = next((n for n in nodes if n.get("text") == "Wait"), None)
+        if wait_button is None or not any("responding" in (n.get("text") or "") for n in nodes):
+            return
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", wait_button.get("bounds")))
+        print("   홈 화면 안내창을 닫음", flush=True)
+        sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+        time.sleep(3)
+
+
 def tap(text, part=False):
+    calm()
     for n in ui().iter("node"):
         t = n.get("text") or n.get("content-desc") or ""
         if t == text or (part and text in t):
@@ -289,6 +303,7 @@ def day():
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(4)
     shot("12_공휴일")
+    check("1일 4시간 뒤가 다 보임", whole(7, 16, 285))
 
     # 이날은 알바 쉬기
     set_time("2027-01-03 20:00:00")
@@ -299,9 +314,9 @@ def day():
     down()
     check("이날은 알바 쉬기 누름", tap("이날은 알바 쉬기"))
     shot("13_쉬는날")
-    check("1일 11시간 뒤가 다 보임", whole(7, 16, 300))
     whens = scheduled()
-    check("쉬는 날 알람이 빠짐", not any(w.startswith("2027-01-04") for w in whens) and "2027-01-05 07:00:00" in whens, whens[:4])
+    check("쉬는 날 알람이 빠짐", "2027-01-04 07:00:00" not in whens and "2027-01-05 07:00:00" in whens, whens[:4])
+    check("점심 싸기는 다음 날 출근할 때만", "2027-01-03 22:00:00" not in whens and "2027-01-04 22:00:00" in whens, whens[:4])
     check("되돌리기", tap("다시 출근하는 날로 바꾸기") and "2027-01-04 07:00:00" in scheduled(), scheduled()[:4])
 
 
@@ -355,6 +370,7 @@ def galaxy():
         set_time("2026-12-28 06:59:45")
         check(f"07:00 울림 ({name})", until(lambda: ringing() and "AlarmActivity" in top(), 60), top())
         wait(2)
+        calm()
         shot(f"20_갤럭시_{name}_기상")
         check(f"07:00이 다 보임 ({name})", whole(9, 28, 275))
         check(f"일어났어요 누름 ({name})", tap("일어났어요"))
@@ -362,6 +378,7 @@ def galaxy():
         set_time("2026-12-28 07:29:45")
         check(f"07:30 울림 ({name})", until(lambda: ringing() and "AlarmActivity" in top(), 60), top())
         wait(2)
+        calm()
         shot(f"21_갤럭시_{name}_출발")
         check(f"출발했어요 누름 ({name})", tap("출발했어요"))
         set_time("2026-12-28 12:50:00")
@@ -369,6 +386,7 @@ def galaxy():
         sh(f"am force-stop {PKG}")
         sh(f"am start -W -n {PKG}/.MainActivity")
         wait(5)
+        calm()
         shot(f"22_갤럭시_{name}_낮")
         down()
         shot(f"23_갤럭시_{name}_낮_아래")

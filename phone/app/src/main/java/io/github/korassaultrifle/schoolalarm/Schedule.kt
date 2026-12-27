@@ -17,6 +17,7 @@ data class Item(
     val end: Int,
     val ring: Ring,
     val work: Boolean, // 출근하는 날에만. 공휴일과 쉬는 날엔 빠져요
+    val eve: Boolean, // 다음 날 출근할 때만
     val button: String,
     val link: String,
     val days: Set<DayOfWeek>,
@@ -135,7 +136,9 @@ class Schedule(
 
     fun itemsOn(d: LocalDate, daysOff: Set<LocalDate> = emptySet()): List<Item> {
         val off = d in holidays || d in daysOff
-        return items.filter { it.fallsOn(d) && !(off && it.work) }.sortedBy { it.start }
+        val tomorrow = d.plusDays(1)
+        val worksTomorrow = tomorrow !in daysOff && worksOn(tomorrow)
+        return items.filter { it.fallsOn(d) && !(off && it.work) && (worksTomorrow || !it.eve) }.sortedBy { it.start }
     }
 
     /** 하루를 작게 줄인 띠. 5분짜리도 색이 보이게 조금 두껍게 하고, 가려지지 않게 아래로 밀어요 */
@@ -217,6 +220,7 @@ class Schedule(
                     else -> error("모르는 ring 값: $r")
                 },
                 work = o.optBoolean("work"),
+                eve = o.optBoolean("eve"),
                 button = o.optString("button", "끄기"),
                 link = o.optString("link"),
                 days = days,
