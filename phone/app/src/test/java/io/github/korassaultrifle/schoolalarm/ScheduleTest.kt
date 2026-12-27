@@ -158,16 +158,18 @@ class ScheduleTest {
     @Test fun `지금 시간표가 정한 대로인지`() {
         fun loud(d: String) = real.itemsOn(LocalDate.parse(d)).filter { it.ring == Ring.LOUD }.map { "${hhmm(it.start)} ${it.name}" }
         fun rings(d: String) = real.itemsOn(LocalDate.parse(d)).filter { it.ring != Ring.NONE }.map { hhmm(it.start) }
-        if (real.updated != "2026-12-26") return // 시간표를 바꾸면 이 검사는 건너뛰어요
+        if (real.updated != "2026-12-28") return // 시간표를 바꾸면 이 검사는 건너뛰어요
         val workday = listOf("07:00", "07:05", "07:30", "07:40", "13:20", "18:10", "20:10", "22:20", "23:30")
         var d = LocalDate.parse("2026-12-28")
         while (d <= real.until) {
             val s = d.toString()
+            assertEquals(s, real.worksOn(d.plusDays(1)), "22:00" in rings(s)) // 점심 싸기는 다음 날 출근할 때만
+            val rest = rings(s) - "22:00"
             when {
-                s in listOf("2027-01-01", "2027-02-08", "2027-02-09") -> assertEquals(s, emptyList<String>(), rings(s))
-                d.dayOfWeek == DayOfWeek.SATURDAY -> { assertEquals(s, listOf("11:00", "14:30"), rings(s)); assertTrue(loud(s).isEmpty()) }
-                d.dayOfWeek == DayOfWeek.SUNDAY -> { assertEquals(s, listOf("10:00", "16:00"), rings(s)); assertEquals(listOf("10:00 기상"), loud(s)) }
-                else -> { assertEquals(s, workday, rings(s)); assertEquals(listOf("07:00 기상", "07:30 출근 출발"), loud(s)) }
+                s in listOf("2027-01-01", "2027-02-08", "2027-02-09") -> assertEquals(s, emptyList<String>(), rest)
+                d.dayOfWeek == DayOfWeek.SATURDAY -> { assertEquals(s, listOf("11:00", "14:30"), rest); assertTrue(loud(s).isEmpty()) }
+                d.dayOfWeek == DayOfWeek.SUNDAY -> { assertEquals(s, listOf("10:00", "16:00"), rest); assertEquals(listOf("10:00 기상"), loud(s)) }
+                else -> { assertEquals(s, workday, rest); assertEquals(listOf("07:00 기상", "07:30 출근 출발"), loud(s)) }
             }
             d = d.plusDays(1)
         }
