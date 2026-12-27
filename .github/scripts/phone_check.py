@@ -1,6 +1,6 @@
 """가상 폰의 시계를 돌려 가며 알람이 울리는지 확인하고 화면을 shots/에 남겨요.
 
-쓰는 법: phone_check.py day | ignore | reboot | galaxy (동시에 돌려서 시간을 줄여요)
+쓰는 법: phone_check.py day | ignore | reboot | galaxy | update (동시에 돌려서 시간을 줄여요)
 """
 import datetime
 import os
@@ -161,7 +161,7 @@ sh("settings put global auto_time 0; settings put global auto_time_zone 0; setti
 sh("cmd alarm set-timezone Asia/Seoul")
 sh("settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1")
 print("안드로이드", sh("getprop ro.build.version.release").strip(), "API", sh("getprop ro.build.version.sdk").strip())
-print(adb("install", "-r", "school-alarm-phone.apk"))
+print(adb("install", "-r", "old.apk" if PART == "update" else "school-alarm-phone.apk"))
 
 
 def ready():
@@ -374,7 +374,27 @@ def galaxy():
         shot(f"23_갤럭시_{name}_낮_아래")
 
 
-{"day": day, "ignore": ignore, "reboot": reboot, "galaxy": galaxy}[PART]()
+def update():
+    # 쓰던 앱(릴리스에 올라가 있는 것) 위에 새 앱을 덮어 깔고, 열지 않은 채로 아침
+    set_time("2026-12-27 22:00:00")
+    ready()
+    version = lambda: sh(f"dumpsys package {PKG} | grep -m1 versionName=").strip()
+    old = version()
+    check("옛 앱이 알람을 걸어 둠", "2026-12-28 07:00:00" in scheduled(), scheduled()[:4])
+    sh("input keyevent KEYCODE_HOME")
+    print(adb("install", "-r", "school-alarm-phone.apk"), old, "->", version())
+    wait(3)
+    check("덮어 깔면 알람이 다시 걸림", until(lambda: "2026-12-28 07:00:00" in scheduled() and len(scheduled()) >= 20, 40), scheduled()[:4])
+    sh("input keyevent KEYCODE_SLEEP")
+    set_time("2026-12-28 06:59:40")
+    check("앱을 안 열어도 07:00에 울림", until(ringing, 60))
+    check("알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
+    wait(2)
+    shot("30_덮어깐뒤_기상")
+    check("일어났어요 누름", tap("일어났어요") and not ringing())
+
+
+{"day": day, "ignore": ignore, "reboot": reboot, "galaxy": galaxy, "update": update}[PART]()
 
 print("\n로그\n" + "\n".join(x for x in adb("logcat", "-d", "-s", "HaruAlarm:*", "AndroidRuntime:E").splitlines()[-300:]))
 print("\n실패:", failed or "없음")
