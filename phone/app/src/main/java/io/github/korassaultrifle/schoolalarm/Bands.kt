@@ -17,8 +17,10 @@ class Bands(
     private val ctx: Context,
     private val minute: Int, // 지금 시각(분). 오늘이 아니면 -1
     private val next: Pair<Int, String>?, // 다음 알람이 시작하는 분과 "30분 뒤"
+    private val muted: Set<String>, // 꺼 둔 알람
     private val showPast: Boolean,
     private val onShowPast: (Boolean) -> Unit,
+    private val onPick: () -> Unit,
 ) {
     private val paper = ctx.getColor(R.color.paper)
     private var live: Item? = null
@@ -85,6 +87,7 @@ class Bands(
         val name = ctx.label(it.name, 21f, ink, semi = true)
         val memo = it.note.ifEmpty { if (it.ring == Ring.NONE) "${hhmm(it.end)}까지" else "" }
         val end: View? = when {
+            it.ring != Ring.NONE && it.key in muted -> ctx.label("꺼짐", 17f, ink)
             it === live -> ctx.label("지금", 17f, ink, semi = true)
             next != null && it.start == next.first && it.ring != Ring.NONE -> ctx.label(next.second, 17f, ink, semi = true)
             it.ring == Ring.LOUD -> ImageView(ctx).apply {
@@ -108,6 +111,7 @@ class Bands(
             minimumHeight = ctx.dp(64)
             setPadding(ctx.dp(24), ctx.dp(12), ctx.dp(24), ctx.dp(12))
             setBackgroundColor(back(it))
+            press(ink) { onPick() }
             addView(time)
             addView(text, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             if (end != null) addView(end, ctx.params(left = 12))

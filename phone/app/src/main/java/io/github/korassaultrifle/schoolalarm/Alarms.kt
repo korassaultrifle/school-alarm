@@ -35,7 +35,7 @@ object Alarms {
     fun reschedule(ctx: Context) {
         val now = LocalDateTime.now()
         val last = Store.lastRung(ctx, now) ?: now.also { Store.setRung(ctx, it) }
-        val events = Store.load(ctx).eventsAfter(ringFrom(last, now), Store.daysOff(ctx), COUNT)
+        val events = Store.load(ctx).eventsAfter(ringFrom(last, now), Store.daysOff(ctx), COUNT, Store.muted(ctx))
         for (i in 0 until COUNT) {
             val ev = events.getOrNull(i)
             if (ev != null) set(ctx, FIRST + i, ev, 0) else cancel(ctx, FIRST + i)

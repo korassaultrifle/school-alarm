@@ -31,6 +31,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".SwitchActivity"
+            android:exported="false" />
+
         <!-- directBootAware: 폰이 밤에 재부팅돼도 잠금을 풀기 전에 울려요 -->
         <activity
             android:name=".AlarmActivity"

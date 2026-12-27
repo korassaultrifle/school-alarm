@@ -45,6 +45,7 @@ class MainActivity : Screen() {
     private lateinit var setup: LinearLayout
     private lateinit var days: LinearLayout
     private lateinit var list: LinearLayout
+    private lateinit var switches: Button
     private lateinit var dayOff: Button
     private lateinit var foot: TextView
 
@@ -127,12 +128,14 @@ class MainActivity : Screen() {
         list = column()
         col.addView(list, params(width = MATCH_PARENT))
 
+        switches = block("", 19f, paper, 60, semi = false) { openSwitches() }
+        col.addView(switches, params(top = 16, width = MATCH_PARENT))
         dayOff = block("", 19f, paper, 60, semi = false) {
             Store.setDayOff(this, day, day !in Store.daysOff(this))
             Alarms.reschedule(this)
             draw()
         }
-        col.addView(dayOff, params(top = 16, width = MATCH_PARENT))
+        col.addView(dayOff, params(width = MATCH_PARENT))
         col.addView(block("10초 뒤에 울려 보기", 19f, paper, 60, semi = false) {
             Alarms.ringLater(this, AlarmEvent(LocalDateTime.now(), "알람 시험", "이렇게 울려요"), 10)
             Toast.makeText(this, "화면을 끄고 기다려 보세요", Toast.LENGTH_LONG).show()
@@ -154,7 +157,8 @@ class MainActivity : Screen() {
         val today = now.toLocalDate()
         drawnMinute = System.currentTimeMillis() / 60_000
         val off = Store.daysOff(this)
-        val next = schedule.eventsAfter(now, off).firstOrNull()
+        val muted = Store.muted(this)
+        val next = schedule.eventsAfter(now, off, muted = muted).firstOrNull()
         val left = next?.let { remaining((Duration.between(now, it.at).seconds + 59) / 60) }
 
         drawNext(today, next, left)
@@ -170,9 +174,14 @@ class MainActivity : Screen() {
             this,
             minute = if (day == today) now.hour * 60 + now.minute else -1,
             next = if (next != null && left != null && next.at.toLocalDate() == day && day == today) next.at.hour * 60 + next.at.minute to left else null,
+            muted = muted,
             showPast = showPast,
             onShowPast = { showPast = it; draw() },
+            onPick = ::openSwitches,
         ).into(list, items)
+
+        val quiet = schedule.alarms(today).count { it.key in muted }
+        switches.text = if (quiet == 0) "알람 켜고 끄기" else "알람 켜고 끄기 (${quiet}개 꺼짐)"
 
         dayOff.visibility = if (schedule.worksOn(day)) View.VISIBLE else View.GONE
         dayOff.text = if (day in off) "다시 출근하는 날로 바꾸기" else "이날은 알바 쉬기"
@@ -183,7 +192,9 @@ class MainActivity : Screen() {
         count.text = left ?: "없음"
         count.fit(count.text.toString(), wide = resources.displayMetrics.widthPixels - dp(48), max = 60)
         count.setPadding((dp(24) - count.textSize * 0.05f).toInt(), 0, 0, 0) // 큰 글자는 왼쪽 여백이 커 보여서 아랫줄에 맞춰요
-        until.text = if (next == null) "남은 알람이 없어요. 새 시간표가 필요해요." else {
+        until.text = if (next == null) {
+            if (schedule.eventsAfter(LocalDateTime.now()).isEmpty()) "남은 알람이 없어요. 새 시간표가 필요해요." else "알람을 모두 꺼 뒀어요."
+        } else {
             val word = when (val d = next.at.toLocalDate()) {
                 today -> ""
                 today.plusDays(1) -> "내일 "
@@ -270,6 +281,8 @@ class MainActivity : Screen() {
             startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
     }
+
+    private fun openSwitches() = startActivity(Intent(this, SwitchActivity::class.java))
 
     private fun openLink(intent: Intent) {
         val link = intent.getStringExtra("link").orEmpty()

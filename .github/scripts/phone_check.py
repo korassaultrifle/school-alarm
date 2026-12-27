@@ -1,6 +1,6 @@
 """가상 폰의 시계를 돌려 가며 알람이 울리는지 확인하고 화면을 shots/에 남겨요.
 
-쓰는 법: phone_check.py day | ignore | reboot | galaxy | update (동시에 돌려서 시간을 줄여요)
+쓰는 법: phone_check.py day | ignore | reboot | galaxy | update | switch (동시에 돌려서 시간을 줄여요)
 """
 import datetime
 import os
@@ -374,6 +374,48 @@ def galaxy():
         shot(f"23_갤럭시_{name}_낮_아래")
 
 
+def switch():
+    # 알람마다 켜고 끄기
+    set_time("2026-12-27 22:30:00")
+    ready()
+    at = lambda t: f"2026-12-28 {t}:00" in scheduled()
+    check("처음엔 다 켜져 있음", at("07:00") and at("07:05") and at("07:30"), scheduled()[:4])
+    down()
+    check("켜고 끄는 화면 열기", tap("알람 켜고 끄기"))
+    shot("40_켜고끄기")
+    seen = texts()
+    check("알람 목록", all(t in seen for t in ["평일", "07:00", "기상", "체중 재기", "출근 출발"]), seen)
+    check("체중 재기 끄기", tap("체중 재기") and not at("07:05") and at("07:00"), scheduled()[:4])
+    shot("41_하나끔")
+    check("다시 켜기", tap("체중 재기") and at("07:05"), scheduled()[:4])
+    down()
+    down()
+    shot("42_아래")
+    check("모두 끄기", tap("모두 끄기") and not scheduled(), scheduled()[:4])
+    shot("43_모두끔")
+    check("모두 켜기", tap("모두 켜기") and len(scheduled()) >= 20, len(scheduled()))
+    for _ in range(3):
+        sh("input swipe 500 600 500 2000 200")
+    wait(2)
+    check("기상 끄기", tap("기상") and not at("07:00") and at("07:05"), scheduled()[:4])
+    sh("input keyevent KEYCODE_BACK")
+    wait(3)
+    tap("12월 28일 월요일")
+    shot("44_첫화면_꺼짐")
+    seen = texts()
+    check("첫 화면에 꺼짐 표시", "꺼짐" in seen, seen)
+    check("일정을 눌러도 열림", tap("출근 출발") and "알람 켜고 끄기" in texts() and "SwitchActivity" in top(), top())
+    sh("input keyevent KEYCODE_BACK")
+    # 끈 알람은 안 울리고, 켜 둔 다음 알람은 울림
+    sh("input keyevent KEYCODE_SLEEP")
+    set_time("2026-12-28 06:59:45")
+    wait(45)
+    check("끈 기상은 안 울림", not ringing())
+    set_time("2026-12-28 07:29:45")
+    check("켜 둔 출발은 울림", until(ringing, 60))
+    check("출발했어요 누름", tap("출발했어요") and not ringing())
+
+
 def update():
     # 쓰던 앱(릴리스에 올라가 있는 것) 위에 새 앱을 덮어 깔고, 열지 않은 채로 아침
     set_time("2026-12-27 22:00:00")
@@ -394,7 +436,7 @@ def update():
     check("일어났어요 누름", tap("일어났어요") and not ringing())
 
 
-{"day": day, "ignore": ignore, "reboot": reboot, "galaxy": galaxy, "update": update}[PART]()
+{"day": day, "ignore": ignore, "reboot": reboot, "galaxy": galaxy, "update": update, "switch": switch}[PART]()
 
 print("\n로그\n" + "\n".join(x for x in adb("logcat", "-d", "-s", "HaruAlarm:*", "AndroidRuntime:E").splitlines()[-300:]))
 print("\n실패:", failed or "없음")

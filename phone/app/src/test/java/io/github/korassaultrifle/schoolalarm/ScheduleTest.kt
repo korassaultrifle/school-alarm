@@ -88,6 +88,35 @@ class ScheduleTest {
         assertTrue(ev.isLate(LocalDateTime.parse("2026-12-28T20:00")))
     }
 
+    @Test fun `끈 알람은 안 울리고 목록에는 남는다`() {
+        val s = small()
+        val mon = LocalDate.parse("2026-12-28")
+        val wake = s.alarms(mon).single { it.name == "기상" }
+        assertEquals("기상|12345", wake.key)
+        assertEquals("2026-12-28T07:05", s.eventsAfter(LocalDateTime.parse("2026-12-28T06:00"), muted = setOf(wake.key)).single().at.toString())
+        assertTrue(wake in s.itemsOn(mon))
+        assertTrue(s.eventsAfter(LocalDateTime.parse("2026-12-26T00:00"), muted = s.alarms(mon).map { it.key }.toSet()).isEmpty())
+    }
+
+    @Test fun `켜고 끄는 목록에 모든 알람이 한 줄씩 있다`() {
+        val from = LocalDate.parse("2026-12-28")
+        val all = real.alarms(from)
+        assertEquals(all.size, all.map { it.key }.toSet().size)
+        assertTrue(all.all { it.group in listOf("평일", "토요일", "일요일", "주말", "하루만") })
+        assertTrue(real.eventsAfter(from.atStartOfDay(), limit = 100_000, muted = all.map { it.key }.toSet()).isEmpty())
+    }
+
+    @Test fun `요일 글자`() {
+        fun text(days: String) = small(""", { "name": "x", "days": "$days", "start": "20:00", "end": "21:00" }""")
+            .alarms(LocalDate.parse("2026-12-28")).single { it.name == "x" }.let { it.group to it.dayText }
+        assertEquals("평일" to "", text("월화수목금"))
+        assertEquals("평일" to "월·수·금", text("월수금"))
+        assertEquals("평일" to "화요일", text("화"))
+        assertEquals("평일" to "일~목", text("일월화수목"))
+        assertEquals("토요일" to "", text("토"))
+        assertEquals("주말" to "", text("토일"))
+    }
+
     @Test fun `끝난 뒤에는 알람이 없다`() {
         val s = small()
         assertTrue(s.eventsAfter(LocalDateTime.parse("2027-01-11T00:00")).isEmpty())

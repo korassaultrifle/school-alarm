@@ -3,6 +3,7 @@ package io.github.korassaultrifle.schoolalarm
 import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -10,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
 import android.widget.LinearLayout
@@ -108,4 +110,12 @@ fun Context.pill(text: String, size: Float, back: Int, height: Int, onClick: () 
         cornerRadius = dp(22).toFloat()
     }
     background = RippleDrawable(ColorStateList.valueOf(inkOn(back) and 0x33FFFFFF), shape, null)
+}
+
+/** 누를 수 있게 하고, 누르면 살짝 번지게 */
+fun View.press(ink: Int, onClick: () -> Unit) {
+    isClickable = true
+    isFocusable = true
+    foreground = RippleDrawable(ColorStateList.valueOf(ink and 0x22FFFFFF), null, ColorDrawable(Color.WHITE))
+    setOnClickListener { onClick() }
 }

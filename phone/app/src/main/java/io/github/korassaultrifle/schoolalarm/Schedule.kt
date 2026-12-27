@@ -31,6 +31,34 @@ data class Item(
         on != null -> d == on
         else -> d.dayOfWeek in days && d >= from && d <= until
     }
+
+    /** 이 알람을 껐다고 기억할 때 쓰는 이름표. 시각이나 색을 바꿔도 꺼진 채로 있어요 */
+    val key: String get() = "$name|" + (on ?: days.sorted().joinToString("") { "${it.value}" })
+
+    /** 켜고 끄는 화면에서 어느 묶음에 넣을지 */
+    val group: String get() = when {
+        on != null -> "하루만"
+        days.any { it <= DayOfWeek.FRIDAY } -> "평일"
+        days.size == 2 -> "주말"
+        DayOfWeek.SATURDAY in days -> "토요일"
+        else -> "일요일"
+    }
+
+    /** "월·수·금", "일~목"처럼. 묶음 이름만으로 알 수 있으면 비워요 */
+    val dayText: String get() {
+        if (on != null) return "${on.monthValue}월 ${on.dayOfMonth}일"
+        val at = days.map { it.value % 7 }.sorted() // 일요일이 0
+        return when {
+            group != "평일" || at == listOf(1, 2, 3, 4, 5) -> ""
+            at.size == 1 -> "${WEEK[at[0]]}요일"
+            at.size > 2 && at.last() - at.first() == at.size - 1 -> "${WEEK[at.first()]}~${WEEK[at.last()]}"
+            else -> at.joinToString("·") { "${WEEK[it]}" }
+        }
+    }
+
+    private companion object {
+        const val WEEK = "일월화수목금토"
+    }
 }
 
 data class AlarmEvent(
@@ -124,18 +152,24 @@ class Schedule(
         }
     }
 
-    /** now 뒤에 울릴 것들을 가까운 순서로 */
-    fun eventsAfter(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet(), limit: Int = 1): List<AlarmEvent> =
+    /** 켜고 끌 수 있는 알람들. 이미 끝난 일정은 빼요 */
+    fun alarms(today: LocalDate): List<Item> = items
+        .filter { it.ring != Ring.NONE && (it.on ?: it.until) >= today }
+        .distinctBy { it.key }
+        .sortedBy { it.start }
+
+    /** now 뒤에 울릴 것들을 가까운 순서로. muted는 꺼 둔 알람의 이름표 */
+    fun eventsAfter(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet(), limit: Int = 1, muted: Set<String> = emptySet()): List<AlarmEvent> =
         generateSequence(now.toLocalDate()) { it.plusDays(1) }
             .takeWhile { it <= lastDay }
-            .flatMap { eventsOn(it, daysOff).asSequence() }
+            .flatMap { eventsOn(it, daysOff, muted).asSequence() }
             .filter { it.at > now }
             .take(limit)
             .toList()
 
     /** 같은 시각에 시작하는 일정은 알람 하나로 합쳐요 */
-    private fun eventsOn(d: LocalDate, daysOff: Set<LocalDate>): List<AlarmEvent> =
-        itemsOn(d, daysOff).filter { it.ring != Ring.NONE }.groupBy { it.start }.map { (minute, same) ->
+    private fun eventsOn(d: LocalDate, daysOff: Set<LocalDate>, muted: Set<String>): List<AlarmEvent> =
+        itemsOn(d, daysOff).filter { it.ring != Ring.NONE && it.key !in muted }.groupBy { it.start }.map { (minute, same) ->
             val main = same.firstOrNull { it.ring == Ring.LOUD } ?: same.first()
             AlarmEvent(
                 at = d.atStartOfDay().plusMinutes(minute.toLong()),
