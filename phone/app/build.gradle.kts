@@ -1,7 +1,13 @@
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val madeAt: ZonedDateTime = ZonedDateTime.now(ZoneId.of("Asia/Seoul"))
 
 // 서명 키는 GitHub Secrets에서 받아요. 늘 같은 키여야 폰에 덮어 설치돼요
 val ksPath: String? = System.getenv("KEYSTORE_PATH")
@@ -15,8 +21,8 @@ android {
         minSdk = 30
         targetSdk = 34
         // 나중에 만든 게 늘 더 커요. NEXT는 스스로 바뀌는지 시험할 때 쓰는 한 버전 높은 앱
-        versionCode = (System.currentTimeMillis() / 60_000).toInt() + if (System.getenv("NEXT") != null) 1 else 0
-        versionName = System.getenv("GITHUB_SHA")?.take(7) ?: "local"
+        versionCode = (madeAt.toEpochSecond() / 60).toInt() + if (System.getenv("NEXT") != null) 1 else 0
+        versionName = madeAt.format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
     }
 
     // 시간표를 앱에도 넣어 둬요. 인터넷이 없어도 울리게

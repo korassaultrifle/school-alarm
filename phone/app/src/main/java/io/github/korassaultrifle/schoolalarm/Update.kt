@@ -104,17 +104,18 @@ object Update {
         install(ctx, tapped = false)
     }
 
-    /** 받아서 깔아요. 다 되면 폰이 이 앱을 닫고 새 앱으로 바꿔요. 시간이 걸리니 화면 스레드에서 부르지 마세요 */
-    fun install(ctx: Context, tapped: Boolean) {
-        val v = newer(ctx) ?: return
-        if (busy) return
+    /** 받아서 깔아요. 다 되면 폰이 이 앱을 닫고 새 앱으로 바꿔요. 못 받았으면 false. 화면 스레드에서 부르지 마세요 */
+    private fun install(ctx: Context, tapped: Boolean): Boolean {
+        val v = newer(ctx) ?: return true
+        if (busy) return true
         startedAt = SystemClock.elapsedRealtime()
         onChange?.invoke()
         val apk = try {
             fetch(ctx, v)
         } catch (e: Exception) {
             Log.w(TAG, "새 앱을 못 받음: $e")
-            return stop(ctx, failed = false)
+            stop(ctx, failed = false)
+            return false
         }
         try {
             Store.prefs(ctx).edit().putBoolean("tapped", tapped).commit()
@@ -138,6 +139,7 @@ object Update {
             Log.w(TAG, "새 앱으로 못 바꿈", e)
             stop(ctx, failed = true)
         }
+        return true
     }
 
     private fun stop(ctx: Context, failed: Boolean) {
@@ -185,7 +187,9 @@ object Update {
 
     /** 허용 전이면 폰 설정으로, 허용했으면 바로 바꿔요 */
     fun go(app: MainActivity) {
-        if (allowed(app)) Thread { install(app.applicationContext, tapped = true) }.start()
+        if (allowed(app)) Thread {
+            if (!install(app.applicationContext, tapped = true)) app.runOnUiThread { app.say("인터넷이 되는지 확인해 주세요") }
+        }.start()
         else app.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}")))
     }
 }

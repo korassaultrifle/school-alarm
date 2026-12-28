@@ -112,7 +112,7 @@ nav svg.i { width: 24px; height: 24px; }
     </section>
     <section class="card">
       <h2>폰 앱</h2>
-      <p class="about">종이 붙은 일정은 앱이 알람으로 울려요. 내려받은 파일을 눌러 설치하고, 앱을 한 번 열어 알림을 허용해 주세요.</p>
+      <p class="about">종이 붙은 일정은 앱이 알람으로 울려요. 내려받은 파일을 눌러 설치하고, 앱을 한 번 열어 알림을 허용해 주세요. 그다음부터는 앱이 스스로 새 버전으로 바뀌어요.</p>
       <a class="go" href="https://github.com/korassaultrifle/school-alarm/releases/download/phone-latest/school-alarm-phone.apk">앱 내려받기</a>
       <a class="go weak" href="timetable.ics" download="timetable.ics">캘린더 파일 받기</a>
     </section>
@@ -170,14 +170,18 @@ function itemsOn(d) {
     .sort((a, b) => mins(a.start) - mins(b.start));
 }
 
+/** 점심처럼 시각이 둘 중 하나인 일정(or). 웹에서는 못 고르니 늦은 쪽이 끝날 때까지 남겨 둬요 */
+const lastEnd = it => mins(it.end) + (it.or ? mins(it.or) - mins(it.start) : 0);
+const isLive = (it, nowM) => !it.or && nowM >= mins(it.start) && nowM < mins(it.end);
+
 /** 맨 위에 적는 말: 지금 뭐 할 시간인지, 다음은 뭔지. 폰 앱의 nowAndNext와 같아요 */
 function nowAndNext(now) {
   const nowM = now.getHours() * 60 + now.getMinutes(), items = itemsOn(now), holiday = (S.holidays || {})[iso(now)];
-  const live = items.filter(it => nowM >= mins(it.start) && nowM < mins(it.end)).pop(); // 겹치면 나중에 시작한 것
+  const live = items.filter(it => isLive(it, nowM)).pop(); // 겹치면 나중에 시작한 것
   const next = items.find(it => mins(it.start) > nowM);
   if (next && next === items[0]) return [`오늘은 ${next.start}에 시작해요`, `첫 일정은 ${isA(next.name)}`];
   const title = live ? `${live.name} 시간이에요` : !items.length ? (holiday ? isA(holiday) : "오늘은 쉬는 날이에요") : next ? "쉬는 시간이에요" : "오늘 일정이 끝났어요";
-  if (next) return [title, `다음은 ${next.start} ${next.name}`];
+  if (next) return [title, next.or ? `다음은 ${next.name}, ${next.start}이나 ${next.or}` : `다음은 ${next.start} ${next.name}`];
   for (let i = 1; i < 90; i++) {
     const d = addDays(now, i), it = itemsOn(d)[0];
     if (it) return [title, `${i === 1 ? "내일" : KO[d.getDay()] + "요일"} ${it.start} ${it.name}`];
@@ -230,8 +234,8 @@ const memoOf = it => it.note || (it.ring === "none" ? `${it.end}까지` : it.rin
 
 /** nowM은 지금 시각(분). 오늘이 아니면 -1 */
 function rowsHtml(items, nowM) {
-  const past = items.filter(it => nowM >= mins(it.end));
-  const live = items.filter(it => nowM >= mins(it.start) && nowM < mins(it.end)).pop(); // 겹치면 나중에 시작한 것
+  const past = items.filter(it => nowM >= lastEnd(it));
+  const live = items.filter(it => isLive(it, nowM)).pop(); // 겹치면 나중에 시작한 것
   const soon = nowM < 0 ? null : items.find(it => mins(it.start) > nowM);
   const row = it => {
     const memo = memoOf(it), color = colorOf(it);
@@ -260,7 +264,7 @@ function drawSchedule() {
 
   const items = itemsOn(toDate(day)), holiday = (S.holidays || {})[day], isToday = day === today;
   const note = (title, text) => `<p class="none"><b>${esc(title)}</b>${text}</p>`;
-  const done = isToday && !open && items.every(it => nowM >= mins(it.end));
+  const done = isToday && !open && items.every(it => nowM >= lastEnd(it));
   $("list").innerHTML = (holiday ? (isToday ? note("알바 쉬는 날이에요", "푹 쉬어요") : note(isA(holiday), "알바 쉬는 날이에요")) // 오늘이면 맨 위에 무슨 날인지 적혀 있어요
       : !items.length ? note("일정이 없는 날이에요", "푹 쉬어요") : done ? note("푹 쉬어요", `내일 일정은 ${addDays(now, 1).getDate()}일을 누르면 보여요`) : "")
     + rowsHtml(items, isToday ? nowM : -1);

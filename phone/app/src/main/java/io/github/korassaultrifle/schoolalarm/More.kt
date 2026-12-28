@@ -24,7 +24,7 @@ class More(app: MainActivity) : Page(app) {
                 Toast.makeText(app, "화면을 끄고 기다려 보세요", Toast.LENGTH_LONG).show()
             }
         })
-        tools.addView(app.row(app.tile(R.drawable.ic_refresh, grey, ink), app.name("새로고침"), app.memo("시간표와 앱을 새로 받아요"), app.chip("받기")).apply {
+        tools.addView(app.row(app.tile(R.drawable.ic_refresh, grey, ink), app.name("새로고침"), app.memo("시간표와 앱을 받아요"), app.chip("받기")).apply {
             pressRow(app::refresh)
         })
         body.addView(tools, app.wide())

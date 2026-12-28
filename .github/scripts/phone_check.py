@@ -413,12 +413,12 @@ def galaxy():
     # 갤럭시 S 화면 크기(360x780)에 다크 모드, 글자 크기 보통과 크게
     sh("wm size 1080x2340; wm density 480; cmd uimode night yes")
     wait(15)  # 화면 크기가 바뀌는 중에 앱을 열면, 가상 폰이 시작 화면(아이콘)을 못 치우고 계속 위에 남겨요
-    for scale, name in (("1.0", "보통"), ("1.3", "크게")):
+    for scale, name, date in (("1.0", "보통", "2026-12-28"), ("1.3", "크게", "2026-12-29")):  # 점심은 하루에 한 번만 물어봐요
         sh(f"settings put system font_scale {scale}")
-        set_time("2026-12-28 06:50:00")
+        set_time(f"{date} 06:50:00")
         ready()
         sh("input keyevent KEYCODE_SLEEP")
-        set_time("2026-12-28 06:59:45")
+        set_time(f"{date} 06:59:45")
         check(f"07:00 울림 ({name})", until(lambda: ringing() and "AlarmActivity" in top(), 60), top())
         wait(2)
         calm()
@@ -426,13 +426,13 @@ def galaxy():
         check(f"07:00이 다 보임 ({name})", whole(25, 55, 262))
         check(f"일어났어요 누름 ({name})", tap("일어났어요"))
         sh("input keyevent KEYCODE_SLEEP")
-        set_time("2026-12-28 07:29:45")
+        set_time(f"{date} 07:29:45")
         check(f"07:30 울림 ({name})", until(lambda: ringing() and "AlarmActivity" in top(), 60), top())
         wait(2)
         calm()
         shot(f"21_갤럭시_{name}_출발")
         check(f"출발했어요 누름 ({name})", tap("출발했어요"))
-        set_time("2026-12-28 12:50:00")
+        set_time(f"{date} 12:50:00")
         awake()
         sh(f"am force-stop {PKG}")
         sh(f"am start -W -n {PKG}/.MainActivity")
@@ -658,11 +658,12 @@ def update():
     # 쓰던 앱(릴리스에 올라가 있는 것) 위에 새 앱을 덮어 깔고, 열지 않은 채로 아침
     set_time("2026-12-27 22:00:00")
     ready()
-    version = lambda: sh(f"dumpsys package {PKG} | grep -m1 versionName=").strip()
+    version = lambda: sh(f"dumpsys package {PKG} | grep -m1 versionCode=").split()[0]
     old = version()
     check("옛 앱이 알람을 걸어 둠", "2026-12-28 07:00:00" in scheduled(), scheduled()[:4])
     sh("input keyevent KEYCODE_HOME")
     print(adb("install", "-r", "school-alarm-phone.apk"), old, "->", version())
+    check("더 새 앱으로 바뀜", version() > old, f"{old} {version()}")
     wait(3)
     check("덮어 깔면 알람이 다시 걸림", until(lambda: "2026-12-28 07:00:00" in scheduled() and len(scheduled()) >= 20, 40), scheduled()[:4])
     sh("input keyevent KEYCODE_SLEEP")

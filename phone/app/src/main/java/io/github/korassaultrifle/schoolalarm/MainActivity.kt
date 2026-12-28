@@ -127,7 +127,7 @@ class MainActivity : Screen() {
         }.start()
     }
 
-    private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     override fun onPause() {
         Update.onChange = null
