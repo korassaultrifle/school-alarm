@@ -10,6 +10,7 @@ with open("data/schedule.json", encoding="utf-8") as f:
     S = json.load(f)
 FROM, UNTIL = date.fromisoformat(S["from"]), date.fromisoformat(S["until"])
 HOLIDAYS = [date.fromisoformat(d) for d in S.get("holidays", {})]
+UPDATED = S["updated"][:10]  # 하루에 두 번 바꾼 날은 시각까지 적혀 있어요
 
 
 def hm(s):
@@ -45,7 +46,7 @@ for n, it in enumerate(S["items"]):
         out = sorted(d for d in out if d.weekday() in days and a <= d <= b)
         if out:
             rule.append("EXDATE;TZID=Asia/Seoul:" + ",".join(stamp(d, it["start"]) for d in out))
-    lines += ["BEGIN:VEVENT", f"UID:{S['updated']}-{n}@school-alarm", f"DTSTAMP:{S['updated'].replace('-', '')}T000000Z",
+    lines += ["BEGIN:VEVENT", f"UID:{UPDATED}-{n}@school-alarm", f"DTSTAMP:{UPDATED.replace('-', '')}T000000Z",
               f"DTSTART;TZID=Asia/Seoul:{stamp(first, it['start'])}", f"DTEND;TZID=Asia/Seoul:{stamp(first, it['end'])}",
               *rule, f"SUMMARY:{it['name']}"]
     if it.get("note"):

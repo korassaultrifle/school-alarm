@@ -117,7 +117,7 @@ object Alarms {
         channels(ctx)
         post(ctx, SOFT_ID, NotificationCompat.Builder(ctx, SOFT)
             .setSmallIcon(R.drawable.ic_alarm)
-            .setColor(ctx.getColor(R.color.accent))
+            .setColor(ctx.getColor(R.color.blue))
             .setContentTitle(ev.title)
             .setContentText(ev.note.ifEmpty { null })
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -135,7 +135,7 @@ object Alarms {
             .createNotificationChannel(NotificationChannel(QUIET, "알람을 꺼 뒀을 때", NotificationManager.IMPORTANCE_LOW))
         post(ctx, QUIET_ID, NotificationCompat.Builder(ctx, QUIET)
             .setSmallIcon(R.drawable.ic_alarm)
-            .setColor(ctx.getColor(R.color.accent))
+            .setColor(ctx.getColor(R.color.blue))
             .setContentTitle("알람이 꺼져 있어요")
             .setContentText("켤 때까지 아무것도 안 울려요")
             .setContentIntent(openApp(ctx))
@@ -180,14 +180,15 @@ object Alarms {
 
 fun Intent.putEvent(ev: AlarmEvent): Intent = putExtra("at", ev.at.toString())
     .putExtra("title", ev.title).putExtra("note", ev.note).putExtra("loud", ev.loud)
-    .putExtra("button", ev.button).putExtra("link", ev.link).putExtra("color", ev.color)
+    .putExtra("button", ev.button).putExtra("link", ev.link)
+    .putExtra("color", ev.color).putExtra("icon", ev.icon)
 
 fun Intent.event(): AlarmEvent? {
     val at = getStringExtra("at") ?: return null
     return AlarmEvent(
         LocalDateTime.parse(at), getStringExtra("title") ?: "알람", getStringExtra("note") ?: "",
         getBooleanExtra("loud", false), getStringExtra("button") ?: "끄기", getStringExtra("link") ?: "",
-        getIntExtra("color", DAWN),
+        getIntExtra("color", DAWN), getStringExtra("icon") ?: "",
     )
 }
 

@@ -1,12 +1,13 @@
 package io.github.korassaultrifle.schoolalarm
 
+import android.animation.ObjectAnimator
 import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.Color
+import android.content.res.ColorStateList
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
@@ -23,14 +24,17 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.View
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.graphics.ColorUtils
 import java.lang.ref.WeakReference
 
 /** 끌 때까지 소리와 진동을 내요. 5분 동안 안 끄면 멈췄다가 5분 뒤에 다시, 모두 세 번 */
@@ -120,7 +124,7 @@ class RingService : Service() {
     ).let { screen ->
         NotificationCompat.Builder(this, Alarms.RINGING)
             .setSmallIcon(R.drawable.ic_alarm)
-            .setColor(getColor(R.color.accent))
+            .setColor(getColor(R.color.blue))
             .setContentTitle(ev.title)
             .setContentText(ev.note.ifEmpty { hhmm(ev.at) })
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -213,6 +217,7 @@ class RingService : Service() {
 
 /** 울리는 동안 잠금 화면 위에 뜨는 화면 */
 class AlarmActivity : Screen() {
+    private var shake: ObjectAnimator? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -229,36 +234,60 @@ class AlarmActivity : Screen() {
         draw()
     }
 
-    /** 화면 전체가 그 일정의 색. 위에는 시각과 이름, 아래에는 끄는 버튼이에요 */
+    /** 화면 전체가 그 일정의 색. 가운데에 시각과 이름, 아래에 끄는 버튼이에요 */
     private fun draw() {
         val ev = RingService.current ?: return finish() // 이미 끈 알람
         val ink = inkOn(ev.color)
-        val dark = ink == Color.WHITE
+        val dark = ink == WHITE
+        val soft = ColorUtils.setAlphaComponent(ink, if (dark) 46 else 20)
 
-        val top = column().apply { setPadding(dp(28), dp(48), dp(28), dp(20)) }
-        top.addView(TextClock(this).apply {
+        val icon = ImageView(this).apply {
+            setImageResource(Icons.of(ev.icon))
+            imageTintList = ColorStateList.valueOf(ink)
+        }
+        val badge = FrameLayout(this).apply {
+            background = rounded(ColorUtils.setAlphaComponent(WHITE, if (dark) 46 else 140), 26)
+            addView(icon, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
+        }
+        val clock = TextClock(this).apply {
             format24Hour = "HH:mm"
             format12Hour = "HH:mm"
-            typeface = Type.semi(context)
+            typeface = Type.of(context, 700)
             fontFeatureSettings = "tnum"
-            letterSpacing = -0.055f
+            letterSpacing = -0.04f
             includeFontPadding = false
             maxLines = 1
+            gravity = Gravity.CENTER_HORIZONTAL
             setTextColor(ink)
-            fit("00:00", wide = resources.displayMetrics.widthPixels - dp(56), max = 112)
-        })
-        top.addView(label(ev.title, 42f, ink, semi = true).apply { letterSpacing = -0.03f }, params(top = 14))
-        if (ev.note.isNotEmpty()) top.addView(label(ev.note, 21f, ink), params(top = 8))
+            fit("00:00", wide = resources.displayMetrics.widthPixels - dp(56), max = 92)
+        }
 
-        val root = column().apply { setBackgroundColor(ev.color) }
-        root.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        root.addView(pill(ev.button, 27f, getColor(if (dark) R.color.paper else R.color.ink), 92) {
+        val root = column().apply {
+            setBackgroundColor(ev.color)
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(20), 0, dp(20), dp(20))
+        }
+        root.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
+        root.addView(badge, LinearLayout.LayoutParams(dp(76), dp(76)))
+        root.addView(clock, wide(top = 20))
+        root.addView(label(ev.title, 30f, ink, 700).apply { gravity = Gravity.CENTER; letterSpacing = -0.02f }, wide(top = 8))
+        if (ev.note.isNotEmpty()) root.addView(label(ev.note, 18f, ink).apply { gravity = Gravity.CENTER }, wide(top = 8))
+        root.addView(View(this), LinearLayout.LayoutParams(0, 0, 1.3f))
+        root.addView(cta(ev.button, back = if (dark) WHITE else INK, ink = if (dark) INK else WHITE, size = 22f, height = 72, radius = 22) {
             startService(RingService.intent(this, RingService.STOP))
-        }, params(left = 20, width = MATCH_PARENT).apply { rightMargin = dp(20) })
-        root.addView(block("5분 뒤 다시 울리기", 18f, ev.color, 74) {
+        }, wide())
+        root.addView(cta("5분 뒤 다시 울리기", back = soft, ink = ink, height = 60, radius = 20) {
             startService(RingService.intent(this, RingService.AGAIN))
-        }.apply { gravity = Gravity.CENTER }, params(width = MATCH_PARENT).apply { bottomMargin = dp(14) })
+        }, wide(top = 10))
         setContentView(root)
+
+        // 종처럼 흔들리다가 잠깐 쉬어요
+        shake?.cancel()
+        shake = ObjectAnimator.ofFloat(icon, View.ROTATION, 0f, -16f, 14f, -12f, 8f, 0f, 0f, 0f, 0f, 0f, 0f).apply {
+            duration = 1500
+            repeatCount = ObjectAnimator.INFINITE
+            start()
+        }
 
         window.statusBarColor = ev.color
         window.navigationBarColor = ev.color
@@ -270,6 +299,7 @@ class AlarmActivity : Screen() {
     override fun onBackPressed() = Unit
 
     override fun onDestroy() {
+        shake?.cancel()
         if (shown?.get() === this) shown = null
         super.onDestroy()
     }

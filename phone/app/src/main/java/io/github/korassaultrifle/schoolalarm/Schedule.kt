@@ -4,7 +4,8 @@ import org.json.JSONObject
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
-import kotlin.math.max
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.math.pow
 
 /** LOUD = 끌 때까지 울림, SOFT = 알림 한 번, NONE = 목록에만 보임 */
@@ -26,6 +27,7 @@ data class Item(
     val until: LocalDate,
     val skip: Set<LocalDate>,
     val color: Int,
+    val icon: String,
 ) {
     fun fallsOn(d: LocalDate): Boolean = when {
         d in skip -> false
@@ -35,6 +37,15 @@ data class Item(
 
     /** 이 알람을 껐다고 기억할 때 쓰는 이름표. 시각이나 색을 바꿔도 꺼진 채로 있어요 */
     val key: String get() = "$name|" + (on ?: days.sorted().joinToString("") { "${it.value}" })
+
+    /** 이름 아래에 작게 적는 말 */
+    val memo: String get() = note.ifEmpty {
+        when (ring) {
+            Ring.LOUD -> "끌 때까지 울려요"
+            Ring.SOFT -> ""
+            Ring.NONE -> "${hhmm(end)}까지"
+        }
+    }
 
     /** 켜고 끄는 화면에서 어느 묶음에 넣을지 */
     val group: String get() = when {
@@ -70,6 +81,7 @@ data class AlarmEvent(
     val button: String = "끄기",
     val link: String = "",
     val color: Int = DAWN,
+    val icon: String = "종",
 )
 
 /** 켜고 끈 상태. 통째로 꺼도 하나씩 꺼 둔 것은 그대로 기억해요. all은 시간표에 있는 알람 전부의 이름표 */
@@ -96,10 +108,10 @@ data class Switches(val allOff: Boolean = false, val muted: Set<String> = emptyS
 
 const val DAWN = 0xFFF8CF9C.toInt()
 const val SKY = 0xFFDBE8F0.toInt()
-private const val INK = 0xFF151515.toInt()
-private const val WHITE = 0xFFFFFFFF.toInt()
+const val INK = 0xFF191F28.toInt()
+const val WHITE = 0xFFFFFFFF.toInt()
 
-/** 띠 위의 글자색. 흰 글자가 잘 읽히면 흰색, 아니면 검정 */
+/** 색 위의 글자와 아이콘 색. 흰색이 잘 보이면 흰색, 아니면 검정 */
 fun inkOn(color: Int): Int {
     fun part(shift: Int): Double {
         val v = (color shr shift and 0xFF) / 255.0
@@ -108,23 +120,6 @@ fun inkOn(color: Int): Int {
     val light = 0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0)
     return if (1.05 / (light + 0.05) >= 4.5) WHITE else INK
 }
-
-/** 띠 하나와 그 안에 겹치는 일정 (알바 안의 점심) */
-class Band(val item: Item, val inner: List<Item> = emptyList())
-
-/** 겹치는 일정은 먼저 시작한 일정 안에 넣어요 */
-fun nest(items: List<Item>): List<Band> {
-    val out = ArrayList<Band>()
-    for (one in items) {
-        val last = out.lastOrNull()
-        if (last != null && last.item.end > one.start) out[out.lastIndex] = Band(last.item, last.inner + one)
-        else out += Band(one)
-    }
-    return out
-}
-
-/** 하루를 작게 줄인 띠의 한 줄. 맨 위가 0, 맨 아래가 1 */
-class Stripe(val color: Int, val top: Float, val bottom: Float)
 
 /** "7시간 32분 뒤". 하루가 넘으면 분은 빼요 */
 fun remaining(minutes: Long): String {
@@ -163,20 +158,6 @@ class Schedule(
         return items.filter { it.fallsOn(d) && !(off && it.work) && (worksTomorrow || !it.eve) }.sortedBy { it.start }
     }
 
-    /** 하루를 작게 줄인 띠. 5분짜리도 색이 보이게 조금 두껍게 하고, 가려지지 않게 아래로 밀어요 */
-    fun stripes(d: LocalDate, daysOff: Set<LocalDate> = emptySet()): List<Stripe> {
-        val from = items.minOf { it.start }
-        val to = items.maxOf { it.end }
-        fun at(minute: Int) = (minute - from) / (to - from).toFloat()
-        var below = 0f
-        return nest(itemsOn(d, daysOff)).flatMap { band ->
-            val top = max(at(band.item.start), below).coerceAtMost(1 - THIN)
-            below = max(top + THIN, at(band.item.end))
-            listOf(Stripe(band.item.color, top, below)) +
-                band.inner.map { Stripe(it.color, at(it.start), max(at(it.start) + THIN, at(it.end))) }
-        }
-    }
-
     /** 켜고 끌 수 있는 알람들. 이미 끝난 일정은 빼요 */
     fun alarms(today: LocalDate): List<Item> = items
         .filter { it.ring != Ring.NONE && (it.on ?: it.until) >= today }
@@ -206,12 +187,12 @@ class Schedule(
                 button = main.button,
                 link = main.link,
                 color = main.color,
+                icon = main.icon,
             )
         }
 
     companion object {
         private const val KO = "월화수목금토일"
-        private const val THIN = 0.026f
 
         /** 내용이 잘못되면 예외. 부르는 쪽에서 쓰던 시간표를 그대로 써요 */
         fun parse(text: String): Schedule {
@@ -253,6 +234,7 @@ class Schedule(
                 until = date(o, "until") ?: until,
                 skip = if (skip == null) emptySet() else List(skip.length()) { LocalDate.parse(skip.getString(it)) }.toSet(),
                 color = color(colors?.optString(o.optString("color")).orEmpty()),
+                icon = o.optString("icon"),
             )
         }
 
@@ -270,6 +252,13 @@ class Schedule(
         }
     }
 }
+
+fun weekday(d: LocalDate, style: TextStyle = TextStyle.FULL): String = d.dayOfWeek.getDisplayName(style, Locale.KOREAN)
+fun shortDate(d: LocalDate) = "${d.monthValue}월 ${d.dayOfMonth}일"
+fun longDate(d: LocalDate) = "${shortDate(d)} ${weekday(d)}"
+
+/** "새해 첫날이에요", "설 연휴예요". 받침이 있으면 이에요 */
+fun isA(word: String): String = word + if ((word.last() - '가') % 28 != 0) "이에요" else "예요"
 
 fun hhmm(minute: Int): String = "%02d:%02d".format(minute / 60 % 24, minute % 60)
 fun hhmm(t: LocalDateTime): String = hhmm(t.hour * 60 + t.minute)

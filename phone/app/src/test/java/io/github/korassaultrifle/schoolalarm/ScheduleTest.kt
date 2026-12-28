@@ -160,16 +160,12 @@ class ScheduleTest {
         assertThrows(Exception::class.java) { Schedule.parse("<html>404</html>") }
     }
 
-    @Test fun `진짜 시간표의 모든 일정에 색이 있고, 이어지는 띠는 색이 다르다`() {
+    @Test fun `진짜 시간표의 모든 일정에 색과 아이콘이 있다`() {
         val o = JSONObject(File("../../data/schedule.json").readText())
         val list = o.getJSONArray("items")
         for (i in 0 until list.length()) list.getJSONObject(i).let {
             assertTrue("$it", Regex("#[0-9a-f]{6}").matches(o.getJSONObject("colors").optString(it.optString("color"))))
-        }
-        var d = LocalDate.parse(o.getString("from"))
-        while (d <= real.until) {
-            nest(real.itemsOn(d)).zipWithNext { a, b -> assertTrue("$d ${a.item.name}, ${b.item.name}", a.item.color != b.item.color) }
-            d = d.plusDays(1)
+            assertTrue("$it", Icons.has(it.optString("icon")))
         }
     }
 
@@ -184,36 +180,26 @@ class ScheduleTest {
         assertEquals(SKY, one("{}").itemsOn(sat).single().color)
     }
 
-    @Test fun `겹치는 일정은 먼저 시작한 띠 안에`() {
-        val s = small(""", { "name": "점심", "days": "월", "start": "12:30", "end": "13:30" },
-            { "name": "돌아가기", "days": "월", "start": "13:20", "end": "13:30" }, { "name": "저녁", "days": "월", "start": "18:00", "end": "19:00" }""")
-        val bands = nest(s.itemsOn(LocalDate.parse("2026-12-28")))
-        assertEquals(listOf("기상", "체중", "알바", "저녁"), bands.map { it.item.name })
-        assertEquals(listOf("점심", "돌아가기"), bands[2].inner.map { it.name })
-    }
-
-    @Test fun `작은 띠는 칸 안에 있고 짧은 일정도 가려지지 않는다`() {
-        var d = LocalDate.parse("2026-12-26")
-        while (d <= real.until) {
-            val all = real.stripes(d)
-            assertEquals(real.itemsOn(d).size, all.size)
-            all.forEach { assertTrue("$d", it.top >= 0f && it.bottom <= 1.0001f && it.bottom - it.top > 0.02f) }
-            d = d.plusDays(1)
-        }
-        val morning = real.stripes(LocalDate.parse("2026-12-28")).take(4)
-        morning.zipWithNext { a, b -> assertTrue(a.bottom <= b.top + 0.0001f) }
+    @Test fun `이름 아래에 적는 말`() {
+        fun memo(extra: String) = small(""", { "name": "x", "days": "월", "start": "20:00", "end": "21:00" $extra }""")
+            .itemsOn(LocalDate.parse("2026-12-28")).single { it.name == "x" }.memo
+        assertEquals("", memo(""))
+        assertEquals("30분", memo(""", "note": "30분", "ring": "loud" """))
+        assertEquals("끌 때까지 울려요", memo(""", "ring": "loud" """))
+        assertEquals("21:00까지", memo(""", "ring": "none" """))
+        assertEquals(listOf("새해 첫날이에요", "설 연휴예요"), listOf("새해 첫날", "설 연휴").map(::isA))
     }
 
     @Test fun `남은 시간과 글자색`() {
         assertEquals(listOf("5분 뒤", "1시간 뒤", "7시간 32분 뒤", "1일 뒤", "2일 3시간 뒤"), listOf(5L, 60, 452, 1450, 3065).map { remaining(it) })
-        assertEquals(0xFF151515.toInt(), inkOn(DAWN))
-        assertEquals(0xFFFFFFFF.toInt(), inkOn(0xFF2B5FD0.toInt()))
+        assertEquals(INK, inkOn(DAWN))
+        assertEquals(WHITE, inkOn(0xFF2B5FD0.toInt()))
     }
 
     @Test fun `지금 시간표가 정한 대로인지`() {
         fun loud(d: String) = real.itemsOn(LocalDate.parse(d)).filter { it.ring == Ring.LOUD }.map { "${hhmm(it.start)} ${it.name}" }
         fun rings(d: String) = real.itemsOn(LocalDate.parse(d)).filter { it.ring != Ring.NONE }.map { hhmm(it.start) }
-        if (real.updated != "2026-12-28") return // 시간표를 바꾸면 이 검사는 건너뛰어요
+        if (!real.updated.startsWith("2026-12-28")) return // 시간표를 바꾸면 이 검사는 건너뛰어요
         val workday = listOf("07:00", "07:05", "07:30", "07:40", "18:10", "20:10", "22:20", "23:30")
         var d = LocalDate.parse("2026-12-28")
         while (d <= real.until) {

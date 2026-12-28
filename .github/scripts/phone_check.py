@@ -167,6 +167,12 @@ def down():
     time.sleep(2)
 
 
+def back():
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(2)
+    return True
+
+
 def boot():
     adb("wait-for-device")
     for _ in range(120):
@@ -223,6 +229,9 @@ def day():
     shot("03_금요일")
     seen = texts()
     check("설정이 끝나면 안내가 사라짐", not any("켜 주세요" in t for t in seen), seen)
+    check("전체 탭", tap("전체") and "알람이 울릴 준비가 됐어요" in texts(), texts())
+    shot("03_전체")
+    check("뒤로 가면 오늘 탭", back() and "모든 알람" in texts() and "지난 일정 접기" not in texts(), texts())
     check("월요일을 고를 수 있음", tap("12월 28일 월요일"))
     shot("04_월요일")
     seen = texts()
@@ -249,7 +258,7 @@ def day():
     check("07:00 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
     wait(2)
     shot("05_기상")
-    check("07:00이 다 보임", whole(9, 24, 275))
+    check("07:00이 다 보임", whole(25, 55, 285))
     sh("input keyevent KEYCODE_BACK")
     wait(2)
     check("뒤로 가기로는 안 꺼짐", ringing())
@@ -290,7 +299,7 @@ def day():
     wait(4)
     shot("09_낮")
     seen = texts()
-    check("지금과 다음 알람이 보임", "지금" in seen and sum(bool(re.fullmatch(r"5시간 \d+분 뒤", t)) for t in seen) == 2, seen)
+    check("지금과 다음 알람이 보임", "지금" in seen and all(any(re.fullmatch(r"5시간 \d+분 뒤" + end, t) for t in seen) for end in ("", "에 울려요")), seen)
     check("지난 일정은 접힘", "점심" in seen and "말씀 통독" not in seen, seen)
     check("지난 일정 펼치기", tap("지난 일정 4개 보기") and "말씀 통독" in texts())
     shot("10_낮_펼침")
@@ -313,7 +322,8 @@ def day():
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(4)
     shot("12_공휴일")
-    check("1일 4시간 뒤가 다 보임", whole(7, 16, 285))
+    seen = texts()
+    check("공휴일 화면", "1일 4시간 뒤에 울려요" in seen and "새해 첫날이에요" in seen, seen)
 
     # 이날은 알바 쉬기
     set_time("2027-01-03 20:00:00")
@@ -322,12 +332,12 @@ def day():
     wait(4)
     tap("1월 4일 월요일")
     down()
-    check("이날은 알바 쉬기 누름", tap("이날은 알바 쉬기"))
+    check("알바 쉬기 누름", tap("4일은 알바 쉬기"))
     shot("13_쉬는날")
     whens = scheduled()
     check("쉬는 날 알람이 빠짐", "2027-01-04 07:00:00" not in whens and "2027-01-05 07:00:00" in whens, whens[:4])
     check("점심 싸기는 다음 날 출근할 때만", "2027-01-03 22:00:00" not in whens and "2027-01-04 22:00:00" in whens, whens[:4])
-    check("되돌리기", tap("다시 출근하는 날로 바꾸기") and "2027-01-04 07:00:00" in scheduled(), scheduled()[:4])
+    check("되돌리기", tap("4일은 알바 쉬기") and "2027-01-04 07:00:00" in scheduled(), scheduled()[:4])
 
 
 def ignore():
@@ -365,7 +375,7 @@ def reboot():
     check("잠금 화면 위에 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
     wait(2)
     shot("14_재부팅뒤_잠금")
-    check("07:00이 다 보임", whole(9, 24, 275))
+    check("07:00이 다 보임", whole(25, 55, 285))
     check("잠금을 안 풀고도 끌 수 있음", tap("일어났어요") and not ringing())
 
 
@@ -383,7 +393,7 @@ def galaxy():
         wait(2)
         calm()
         shot(f"20_갤럭시_{name}_기상")
-        check(f"07:00이 다 보임 ({name})", whole(9, 28, 275))
+        check(f"07:00이 다 보임 ({name})", whole(25, 55, 262))
         check(f"일어났어요 누름 ({name})", tap("일어났어요"))
         sh("input keyevent KEYCODE_SLEEP")
         set_time("2026-12-28 07:29:45")
@@ -404,9 +414,16 @@ def galaxy():
         sh(f"am force-stop {PKG}")
         sh(f"am start -W -n {PKG}/.MainActivity")
         wait(5)
-        check(f"다 끄기 ({name})", tap("알람") and shown("알람 꺼짐") and not scheduled(), scheduled()[:4])
+        check(f"다 끄기 ({name})", tap("모든 알람") and shown("모든 알람 꺼짐") and not scheduled(), scheduled()[:4])
         shot(f"24_갤럭시_{name}_꺼짐")
-        check(f"다시 켜기 ({name})", tap("알람") and shown("알람 켜짐") and len(scheduled()) >= 20, len(scheduled()))
+        check(f"다시 켜기 ({name})", tap("모든 알람") and shown("모든 알람 켜짐") and len(scheduled()) >= 20, len(scheduled()))
+        tap("일본어")
+        shot(f"25_갤럭시_{name}_일정창")
+        back()
+        tap("알람")
+        shot(f"26_갤럭시_{name}_알람탭")
+        tap("전체")
+        shot(f"27_갤럭시_{name}_전체탭")
 
 
 def switch():
@@ -414,32 +431,32 @@ def switch():
     set_time("2026-12-27 22:30:00")
     ready()
     at = lambda t: f"2026-12-28 {t}:00" in scheduled()
-    check("처음엔 다 켜져 있음", shown("알람 켜짐") and at("07:00") and at("07:05") and at("07:30"), scheduled()[:4])
+    check("처음엔 다 켜져 있음", shown("모든 알람 켜짐") and at("07:00") and at("07:05") and at("07:30"), scheduled()[:4])
     check("켜져 있으면 조용한 알림이 없음", not reminding())
     shot("40_첫화면_켜짐")
-    down()
-    check("하나씩 켜고 끄는 화면 열기", tap("하나씩 켜고 끄기"))
-    shot("41_하나씩")
+    check("알람 탭 열기", tap("알람"))
+    shot("41_알람탭")
     seen = texts()
-    check("알람 목록", all(t in seen for t in ["평일", "07:00", "기상", "체중 재기", "출근 출발"]), seen)
+    check("알람 목록", all(t in seen for t in ["평일", "기상", "체중 재기", "출근 출발"]) and any(t.startswith("07:00") for t in seen), seen)
     check("출근 출발 끄기", tap("출근 출발") and not at("07:30") and at("07:00"), scheduled()[:4])
     check("다시 켜기", tap("출근 출발") and at("07:30"), scheduled()[:4])
     check("체중 재기 끄기", tap("체중 재기") and not at("07:05") and at("07:00"), scheduled()[:4])
     shot("42_하나끔")
-    sh("input keyevent KEYCODE_BACK")
-    wait(3)
+    back()
     tap("12월 28일 월요일")
     shot("43_첫화면_하나꺼짐")
     seen = texts()
     check("첫 화면에 꺼짐 표시", seen.count("꺼짐") == 1, seen)
-    check("일정을 눌러도 열림", tap("출근 출발") and "하나씩 켜고 끄기" in texts() and "SwitchActivity" in top(), top())
-    sh("input keyevent KEYCODE_BACK")
-    wait(3)
+    check("일정을 누르면 창이 열림", tap("출근 출발") and "이 알람" in texts(), texts())
+    shot("43_일정창")
+    check("창에서 끄기", tap("이 알람") and not at("07:30") and "꺼 뒀어요" in texts(), scheduled()[:4])
+    check("창에서 다시 켜기", tap("이 알람") and at("07:30"), scheduled()[:4])
+    check("확인을 누르면 닫힘", tap("확인") and "이 알람" not in texts(), texts())
 
     # 통째로 끄기: 화면, 걸린 알람, 조용한 알림. 07:00이 지나도 안 울림
-    check("한 번 눌러 다 끄기", tap("알람") and shown("알람 꺼짐") and not scheduled(), scheduled()[:4])
+    check("한 번 눌러 다 끄기", tap("모든 알람") and shown("모든 알람 꺼짐") and not scheduled(), scheduled()[:4])
     seen = texts()
-    check("꺼졌다고 크게 보임", "꺼짐" in seen and "켤 때까지 아무것도 안 울려요." in seen, seen)
+    check("꺼졌다고 크게 보임", "알람을 모두 꺼 뒀어요" in seen and "켤 때까지 아무것도 안 울려요" in seen, seen)
     check("조용한 알림이 떠 있음", reminding())
     shot("44_다끔")
     sh("input keyevent KEYCODE_HOME")
@@ -460,7 +477,7 @@ def switch():
     awake()
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(4)
-    check("한 번 눌러 다시 켜기", tap("알람") and shown("알람 켜짐") and len(scheduled()) >= 20, len(scheduled()))
+    check("한 번 눌러 다시 켜기", tap("모든 알람") and shown("모든 알람 켜짐") and len(scheduled()) >= 20, len(scheduled()))
     wait(4)
     check("켜자마자 지난 알람이 울리지 않음", not ringing() and not service())
     whens = scheduled()
@@ -475,14 +492,12 @@ def switch():
     awake()
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(4)
-    check("또 다 끄기", tap("알람") and not scheduled(), scheduled()[:4])
-    down()
-    tap("하나씩 켜고 끄기")
-    shot("46_하나씩_다꺼짐")
+    check("또 다 끄기", tap("모든 알람") and not scheduled(), scheduled()[:4])
+    tap("알람")
+    shot("46_알람탭_다꺼짐")
     check("기상만 켜기", tap("기상") and bool(scheduled()) and all(w.endswith("07:00:00") for w in scheduled()), scheduled()[:4])
-    sh("input keyevent KEYCODE_BACK")
-    wait(3)
-    check("첫 화면은 켜짐으로", shown("알람 켜짐"))
+    back()
+    check("첫 화면은 켜짐으로", shown("모든 알람 켜짐"))
 
 
 def update():
