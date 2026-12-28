@@ -100,14 +100,37 @@ class MainActivity : Screen() {
                 tick.postDelayed(this, 1000)
             }
         })
+        Update.onChange = { runOnUiThread(::redraw) }
+        Thread { freshen() }.start()
+    }
+
+    /** 새 시간표와 새 앱이 있는지 봐요. 인터넷이 안 되면 false */
+    private fun freshen(): Boolean {
+        if (Store.refresh(applicationContext)) Alarms.reschedule(applicationContext)
+        val online = Update.look(applicationContext)
+        runOnUiThread(::redraw)
+        return online
+    }
+
+    /** 「전체」의 새로고침. 새 앱이 있으면 바로 바꿔요 */
+    fun refresh() {
+        say("확인하고 있어요")
         Thread {
-            val changed = Store.refresh(applicationContext)
-            if (changed) Alarms.reschedule(applicationContext)
-            if (changed) runOnUiThread { schedule = Store.load(this); redraw() }
+            val online = freshen()
+            runOnUiThread {
+                when {
+                    !online -> say("인터넷이 되는지 확인해 주세요")
+                    Update.isOut(this) -> Update.go(this)
+                    else -> say("가장 새 앱과 시간표예요")
+                }
+            }
         }.start()
     }
 
+    private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
     override fun onPause() {
+        Update.onChange = null
         tick.removeCallbacksAndMessages(null)
         keepAlarms()
         super.onPause()
@@ -115,6 +138,7 @@ class MainActivity : Screen() {
 
     override fun onStop() {
         leftAt = SystemClock.elapsedRealtime()
+        Thread { Update.quietly(applicationContext) }.start()
         super.onStop()
     }
 
@@ -136,6 +160,7 @@ class MainActivity : Screen() {
 
     fun redraw() {
         drawnMinute = System.currentTimeMillis() / 60_000
+        schedule = Store.load(this) // 새로 받은 시간표, 알림에서 고른 점심 시각
         pages[at].draw()
     }
 
@@ -163,9 +188,9 @@ class MainActivity : Screen() {
         if (at == 0) super.onBackPressed() else pick(0)
     }
 
-    fun openItem(item: Item) {
+    fun openItem(item: Item, day: LocalDate) {
         sheet?.dismiss()
-        sheet = ItemSheet(this, item).also { it.show() }
+        sheet = ItemSheet(this, item, day).also { it.show() }
     }
 
     /** 알림을 눌러서 열었을 때 */

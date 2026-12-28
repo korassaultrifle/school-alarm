@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+# 시험용 앱을 올리는 자리가 하나라서 한 번에 하나씩 돌아요
+concurrency:
+  group: phone-app
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -43,20 +47,23 @@ jobs:
         env:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: gradle -p phone testReleaseUnitTest assembleRelease --no-daemon
-      - run: cp phone/app/build/outputs/apk/release/app-release.apk school-alarm-phone.apk
+      - run: bash .github/scripts/pack.sh out
       - name: 서명 확인
-        run: $ANDROID_HOME/build-tools/34.0.0/apksigner verify --print-certs school-alarm-phone.apk | grep SHA-256
+        run: $ANDROID_HOME/build-tools/34.0.0/apksigner verify --print-certs out/school-alarm-phone.apk | grep SHA-256
       - uses: actions/upload-artifact@v4
         with:
           name: school-alarm-phone
-          path: school-alarm-phone.apk
-      - name: 최신 APK를 릴리스에 올리기
-        if: github.ref == 'refs/heads/main'
+          path: out
+      - name: 한 버전 높은 앱을 시험용 자리에 올리기 (스스로 바뀌는지 볼 때 써요)
         env:
           GH_TOKEN: ${{ github.token }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          NEXT: "1"
         run: |
-          gh release view phone-latest >/dev/null 2>&1 || gh release create phone-latest --title "폰 앱 최신" --notes "하루 알리미 안드로이드 앱"
-          gh release upload phone-latest school-alarm-phone.apk --clobber
+          gradle -p phone assembleRelease --no-daemon
+          bash .github/scripts/pack.sh next
+          gh release view phone-test >/dev/null 2>&1 || gh release create phone-test --prerelease --title "시험용" --notes "앱이 스스로 바뀌는지 시험할 때 쓰는 자리예요. 앱은 phone-latest에서 받으세요."
+          gh release upload phone-test next/school-alarm-phone.apk next/version.json --clobber
 
   # 가상 폰의 시계를 돌려서 알람이 정말 울리는지 확인해요
   ring:
@@ -67,7 +74,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [34, 36]
-        part: [day, ignore, reboot, galaxy, update, switch]
+        part: [day, ignore, reboot, galaxy, update, switch, lunch, renew]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -95,3 +102,29 @@ jobs:
         with:
           name: shots-${{ matrix.api }}-${{ matrix.part }}
           path: shots
+
+  # 시험을 다 통과한 앱만 올려요. 폰에 깔린 앱이 이걸 받아서 스스로 바뀌어요
+  publish:
+    needs: ring
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: school-alarm-phone
+          path: out
+      - name: 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          old=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/phone-latest/version.json" | jq -r .commit || true)
+          if [ -n "$old" ] && git diff --quiet "$old" HEAD -- phone; then
+            echo "시간표만 바뀌었어요. 폰이 시간표는 따로 받으니 앱은 그대로 둬요"
+            exit 0
+          fi
+          gh release view phone-latest >/dev/null 2>&1 || gh release create phone-latest --title "폰 앱 최신" --notes "하루 알리미 안드로이드 앱"
+          gh release upload phone-latest out/school-alarm-phone.apk --clobber
+          gh release upload phone-latest out/version.json --clobber # 번호는 앱이 다 올라간 뒤에

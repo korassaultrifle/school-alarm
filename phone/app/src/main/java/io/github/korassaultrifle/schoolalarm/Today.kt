@@ -19,6 +19,7 @@ class Today(app: MainActivity) : Page(app) {
 
     private val now = app.heading().apply { textSize = 26f; setPadding(dp(12), dp(24), dp(12), 0) }
     private val next = app.label("", 16f, app.getColor(R.color.muted))
+    private val ask = app.column()
     private val setup = app.column()
 
     private val alarm = app.card()
@@ -38,6 +39,7 @@ class Today(app: MainActivity) : Page(app) {
     init {
         body.addView(now, app.wide())
         body.addView(next, app.wide(top = 6, side = 12).apply { bottomMargin = dp(20) })
+        body.addView(ask, app.wide())
         body.addView(setup, app.wide())
 
         alarm.addView(power.view, app.wide())
@@ -73,8 +75,9 @@ class Today(app: MainActivity) : Page(app) {
         val switches = Store.switches(app)
 
         app.schedule.nowAndNext(time, daysOff).let { (title, text) -> now.text = title; next.text = text }
+        drawAsk(app.schedule.toPick(time, daysOff), today, switches)
         setup.removeAllViews()
-        app.setup.card()?.let { setup.addView(it, app.wide().apply { bottomMargin = dp(10) }) }
+        for (card in listOfNotNull(app.setup.card(), Update.card(app))) setup.addView(card, app.wide().apply { bottomMargin = dp(10) })
         drawAlarm(time, daysOff, switches)
         drawWeek(today, daysOff)
         drawList(if (day == today) time.hour * 60 + time.minute else -1, daysOff, switches)
@@ -85,10 +88,22 @@ class Today(app: MainActivity) : Page(app) {
         restToggle.show(day in daysOff)
     }
 
+    /** 11시부터 점심 시각을 고를 때까지는 맨 위에서 그것만 물어봐요 */
+    private fun drawAsk(item: Item?, today: LocalDate, switches: Switches) {
+        ask.removeAllViews()
+        if (item == null) return
+        now.text = item.askText
+        next.text = if (switches.on(item)) "시작할 때와 끝나기 10분 전에 진동이 와요" else "고르면 오늘 일정에 맞춰 둘게요"
+        ask.addView(app.choice(item, app.getColor(R.color.card)) { minute ->
+            Alarms.pick(app, today, minute)
+            app.redraw()
+        }, app.wide().apply { bottomMargin = dp(18) })
+    }
+
     /** 다음 알람과 모든 알람 스위치. 모두 꺼 두면 카드가 검게 바뀌어서 잊지 않게 해요 */
     private fun drawAlarm(time: LocalDateTime, daysOff: Set<LocalDate>, switches: Switches) {
         val off = switches.isOff(app.keys())
-        val event = app.schedule.eventsAfter(time, daysOff, switches = switches).firstOrNull()
+        val event = app.schedule.nextRing(time, daysOff, switches)
         alarm.visibility = if (app.keys().isEmpty()) View.GONE else View.VISIBLE
         fade(alarm.background as GradientDrawable, app.getColor(if (off) R.color.ink else R.color.card))
         bell.paint(app.getColor(if (off) R.color.text else R.color.blueSoft), app.getColor(if (off) R.color.off else R.color.blue))
@@ -144,8 +159,8 @@ class Today(app: MainActivity) : Page(app) {
     /** minute은 지금 시각(분). 오늘이 아니면 -1 */
     private fun drawList(minute: Int, daysOff: Set<LocalDate>, switches: Switches) {
         val items = app.schedule.itemsOn(day, daysOff)
-        val past = items.filter { minute >= it.end }
-        val live = items.lastOrNull { minute >= it.start && minute < it.end } // 겹치면 나중에 시작한 것
+        val past = items.filter { minute >= it.lastEnd }
+        val live = items.lastOrNull { minute >= it.start && minute < it.end && !it.undecided } // 겹치면 나중에 시작한 것
         val soon = if (minute < 0) null else items.firstOrNull { it.start > minute }
 
         list.removeAllViews()
@@ -168,7 +183,7 @@ class Today(app: MainActivity) : Page(app) {
             val ink = app.getColor(if (old) R.color.muted else R.color.text)
             val icon = Icons.of(one.icon)
             val tile = if (old) app.tile(icon, app.getColor(R.color.back), app.getColor(R.color.faint)) else app.tile(icon, one.color)
-            val time = clock(one, ink, rings = switches.on(one))
+            val time = clock(one, ink, rings = switches.on(one) && !one.undecided)
             val state = when (one) {
                 live -> "지금"
                 soon -> remaining((one.start - minute).toLong())
@@ -176,21 +191,21 @@ class Today(app: MainActivity) : Page(app) {
             }
             val end = if (state.isEmpty()) time else app.stack(Gravity.END, time, app.label(state, 13f, app.getColor(R.color.blueText), 600))
             val row = app.row(tile, app.name(one.name).apply { setTextColor(ink) }, one.memo.ifEmpty { null }?.let(app::memo), end)
-            row.pressRow { app.openItem(one) }
+            row.pressRow { app.openItem(one, day) }
             list.addView(row, app.wide())
         }
     }
 
-    /** 시각. 알람이 울리는 일정이면 앞에 작은 종 */
+    /** 시각. 알람이 울리는 일정이면 앞에 작은 종, 진동만 오면 떨리는 폰 */
     private fun clock(one: Item, ink: Int, rings: Boolean): View {
         val time = app.name(hhmm(one.start)).apply { setTextColor(ink) }
         if (!rings) return time
         return LinearLayout(app).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(ImageView(app).apply {
-                setImageResource(R.drawable.ic_bell)
+                setImageResource(if (one.ring == Ring.BUZZ) R.drawable.ic_buzz else R.drawable.ic_bell)
                 imageTintList = ColorStateList.valueOf(ink)
-                contentDescription = "${hhmm(one.start)}에 울려요"
+                contentDescription = "${hhmm(one.start)}에 ${if (one.ring == Ring.BUZZ) "진동이 와요" else "울려요"}"
             }, LinearLayout.LayoutParams(dp(17), dp(17)).apply { marginEnd = dp(5) })
             addView(time)
         }

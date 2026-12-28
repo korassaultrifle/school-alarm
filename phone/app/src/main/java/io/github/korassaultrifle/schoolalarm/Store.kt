@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import java.io.File
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
@@ -29,13 +30,13 @@ object Store {
     fun load(ctx: Context): Schedule {
         val bundled = Schedule.parse(ctx.assets.open(FILE).bufferedReader().use { it.readText() })
         val saved = runCatching { Schedule.parse(file(ctx).readText()) }.getOrNull()
-        return if (saved != null && saved.updated >= bundled.updated) saved else bundled
+        return (if (saved != null && saved.updated >= bundled.updated) saved else bundled).with(picks(ctx))
     }
 
     /** 인터넷에서 시간표를 다시 받아요. 바뀌었으면 true. 못 받거나 깨졌으면 쓰던 걸 그대로 써요 */
     fun refresh(ctx: Context): Boolean {
         val text = try {
-            download().also { Schedule.parse(it) }
+            web(SCHEDULE_URL) { it.reader().readText() }.also { Schedule.parse(it) }
         } catch (e: Exception) {
             Log.w(TAG, "시간표를 새로 받지 못함: $e")
             return false
@@ -48,13 +49,14 @@ object Store {
         return tmp.renameTo(f)
     }
 
-    private fun download(): String {
-        val c = URL(SCHEDULE_URL).openConnection() as HttpURLConnection
+    /** 인터넷 주소를 열어서 읽어요 */
+    fun <T> web(url: String, read: (InputStream) -> T): T {
+        val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 10_000
         try {
             check(c.responseCode == 200) { "HTTP ${c.responseCode}" }
-            return c.inputStream.bufferedReader().use { it.readText() }
+            return c.inputStream.use(read)
         } finally {
             c.disconnect()
         }
@@ -75,6 +77,16 @@ object Store {
         prefs(ctx).edit().putStringSet("off", if (off) kept + d.toString() else kept).apply()
     }
 
+    /** 그날 고른 점심 시각(0시부터 분) */
+    private fun picks(ctx: Context): Map<LocalDate, Int> =
+        prefs(ctx).getStringSet("picks", emptySet())!!.map { it.split(" ") }.associate { (d, minute) -> LocalDate.parse(d) to minute.toInt() }
+
+    fun setPick(ctx: Context, d: LocalDate, minute: Int) {
+        val today = LocalDate.now()
+        val kept = picks(ctx).filterKeys { it >= today } + (d to minute)
+        prefs(ctx).edit().putStringSet("picks", kept.map { (day, at) -> "$day $at" }.toSet()).apply()
+    }
+
     fun switches(ctx: Context): Switches =
         prefs(ctx).run { Switches(getBoolean("allOff", false), getStringSet("muted", emptySet())!!.toSet(), getStringSet("extra", emptySet())!!.toSet()) }
 
@@ -82,12 +94,14 @@ object Store {
         prefs(ctx).edit().putBoolean("allOff", s.allOff).putStringSet("muted", s.muted).putStringSet("extra", s.extra).apply()
 }
 
-/** 앱을 안 열어도 하루 두 번쯤 시간표를 확인하고 알람을 다시 걸어요 */
+/** 앱을 안 열어도 하루 두 번쯤 시간표와 새 앱을 확인하고 알람을 다시 걸어요 */
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
             Store.refresh(this)
             Alarms.reschedule(this)
+            Update.look(this)
+            Update.quietly(this)
             jobFinished(params, false)
         }.start()
         return true

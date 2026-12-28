@@ -9,6 +9,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import java.time.LocalDate
 import kotlin.math.max
 
 /** 아래에서 올라오는 창. 아래로 쓸어내리거나 바깥을 누르면 닫혀요 */
@@ -50,10 +51,11 @@ open class Sheet(app: MainActivity) : Dialog(app, R.style.Sheet) {
     }
 }
 
-/** 일정 하나를 누르면 나오는 창: 언제 어떻게 울리는지, 켜고 끄기 */
-class ItemSheet(private val app: MainActivity, private val item: Item) : Sheet(app) {
+/** 일정 하나를 누르면 나오는 창: 언제 어떻게 울리는지, 켜고 끄기. 점심은 시각도 여기서 바꿔요 */
+class ItemSheet(private val app: MainActivity, private val item: Item, private val day: LocalDate) : Sheet(app) {
     private val how = app.memo("")
     private val toggle = Toggle(app)
+    private val pick = app.column()
 
     init {
         val head = LinearLayout(app).apply {
@@ -62,11 +64,12 @@ class ItemSheet(private val app: MainActivity, private val item: Item) : Sheet(a
             addView(app.tile(Icons.of(item.icon), item.color, size = 52))
             addView(app.column().apply {
                 addView(app.label(item.name, 22f, weight = 700).apply { letterSpacing = -0.02f })
-                addView(app.label(listOf("${item.dayText.ifEmpty { item.group }} ${hhmm(item.start)}", item.note).filter { it.isNotEmpty() }.joinToString(", "), 15f, app.getColor(R.color.muted)), app.params(top = 4))
+                addView(app.label(whenText(), 15f, app.getColor(R.color.muted)), app.params(top = 4))
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = app.dp(14) })
         }
         body.addView(head, app.wide())
-        body.addView(app.row(null, app.name("알람"), how, toggle).apply {
+        body.addView(pick, app.wide(side = 8))
+        body.addView(app.row(null, app.name(if (item.ring == Ring.BUZZ) "진동" else "알람"), how, toggle).apply {
             pressSwitch {
                 Alarms.switch(app, Store.switches(app).flip(item, app.keys()))
                 app.redraw()
@@ -81,13 +84,29 @@ class ItemSheet(private val app: MainActivity, private val item: Item) : Sheet(a
         body.addView(app.cta("확인") { dismiss() }, app.wide(top = if (item.link.isEmpty()) 14 else 8, side = 8))
     }
 
+    private fun whenText(): String {
+        val days = item.dayText.ifEmpty { item.group }
+        if (item.starts.isNotEmpty()) return "$days ${item.startsText}"
+        return listOf("$days ${hhmm(item.start)}", item.note).filter { it.isNotEmpty() }.joinToString(", ")
+    }
+
     private fun draw() {
         val on = Store.switches(app).on(item)
+        val now = app.schedule.itemsOn(day).firstOrNull { it.key == item.key } ?: item // 시각을 막 골랐을 수 있어요
         toggle.show(on)
         how.text = when {
+            item.ring == Ring.BUZZ && !on -> "진동이 안 와요"
             !on -> "안 울려요"
-            item.ring == Ring.LOUD -> "끌 때까지 울려요"
-            else -> "${hhmm(item.start)}에 한 번 알려 줘요"
+            now.undecided -> "그날 시각을 고르면 진동만 와요"
+            now.ring == Ring.BUZZ -> "${hhmm(now.start)}과 ${hhmm(now.end - 10)}에 진동만 와요"
+            now.ring == Ring.LOUD -> "끌 때까지 울려요"
+            else -> "${hhmm(now.start)}에 한 번 알려 줘요"
         }
+        pick.removeAllViews()
+        if (item.starts.isNotEmpty() && day == LocalDate.now()) pick.addView(app.choice(now, app.getColor(R.color.back)) { minute ->
+            Alarms.pick(app, day, minute)
+            app.redraw()
+            draw()
+        }, app.wide(top = 4).apply { bottomMargin = app.dp(6) })
     }
 }

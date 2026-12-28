@@ -25,6 +25,10 @@ class ScheduleTest {
                { "name": "영어", "days": "토", "start": "11:00", "end": "12:00" } $extra ] }"""
     )
 
+    private companion object {
+        const val LUNCH = """, { "name": "점심", "note": "아니면 13:30", "days": "월화수목금", "start": "12:30", "end": "13:30", "or": "13:30", "ask": "11:00", "ring": "none", "work": true }"""
+    }
+
     private fun Schedule.names(d: String, off: Set<LocalDate> = emptySet()) =
         itemsOn(LocalDate.parse(d), off).map { "${hhmm(it.start)} ${it.name}" }
 
@@ -170,6 +174,44 @@ class ScheduleTest {
         assertEquals("오늘 일정이 끝났어요" to "수요일 07:00 기상", s.nowAndNext(LocalDateTime.parse("2026-12-28T20:00"), off))
     }
 
+    @Test fun `점심 시각은 11시부터 골라요`() {
+        val s = small(LUNCH)
+        val day = LocalDate.parse("2026-12-29")
+        fun lunch(s: Schedule) = s.itemsOn(day).single { it.name == "점심" }
+        fun at(t: String, s: Schedule) = s.nowAndNext(LocalDateTime.parse(t)).run { "$first / $second" }
+        fun events(s: Schedule, sw: Switches = Switches()) = s.eventsAfter(LocalDateTime.parse("2026-12-29T10:00"), limit = 3, switches = sw)
+            .map { "${hhmm(it.at)} ${it.title}" + (if (it.buzz) " 진동" else "") + (if (it.ask) " 묻기" else "") }
+
+        // 고르기 전: 11시에 조용히 물어보기만 하고, 점심에는 아무것도 안 와요
+        assertEquals("알바 시간이에요 / 다음은 점심, 12:30이나 13:30", at("2026-12-29T10:00", s))
+        assertEquals("알바 시간이에요 / 내일 07:00 기상", at("2026-12-29T12:40", s)) // 점심인지 아직 몰라요
+        assertEquals(listOf("11:00 오늘 점심은 몇 시예요? 묻기", "07:00 기상", "07:05 체중"), events(s))
+        fun asking(t: String, s: Schedule) = s.toPick(LocalDateTime.parse(t))?.name
+        assertEquals(listOf(null, "점심", "점심", null), listOf("10:59", "11:00", "14:19", "14:20").map { asking("2026-12-29T$it", s) })
+        assertNull(asking("2027-01-01T11:30", s)) // 공휴일
+        assertNull(s.toPick(LocalDateTime.parse("2026-12-29T11:30"), setOf(day))) // 쉬는 날
+
+        // 고른 뒤: 시작할 때와 끝나기 10분 전에 진동
+        val late = s.with(mapOf(day to 13 * 60 + 30))
+        assertEquals("13:30 14:30", lunch(late).run { "${hhmm(start)} ${hhmm(end)}" })
+        assertEquals("14:30까지", lunch(late).memo)
+        assertEquals("아니면 13:30", lunch(s).memo)
+        assertEquals(listOf("13:30 점심 시간이에요 진동", "14:20 점심 10분 남았어요 진동", "07:00 기상"), events(late))
+        assertNull(asking("2026-12-29T11:30", late))
+        assertEquals("알바 시간이에요 / 다음은 13:30 점심", at("2026-12-29T11:30", late))
+        assertEquals("점심 시간이에요 / 내일 07:00 기상", at("2026-12-29T14:00", late))
+        assertEquals("점심", asking("2026-12-30T11:30", late)) // 다음 날은 다시 물어봐요
+        assertTrue(lunch(s.with(mapOf(day to 12 * 60))).undecided) // 없는 시각은 못 골라요
+
+        // 진동을 끄면 물어보지도 않고, 소리 나는 알람만 「다음 알람」에 나와요
+        assertEquals("점심|12345", lunch(s).key)
+        val off = Switches().flip(lunch(s), s.keys(day))
+        assertEquals(listOf("07:00 기상"), events(late, off).take(1))
+        assertEquals(listOf("07:00 기상"), events(s, off).take(1))
+        assertTrue(events(late, Switches(allOff = true)).isEmpty())
+        assertEquals("기상", late.nextRing(LocalDateTime.parse("2026-12-29T11:30"), emptySet(), Switches())?.title)
+    }
+
     @Test fun `요일 글자`() {
         fun text(days: String) = small(""", { "name": "x", "days": "$days", "start": "20:00", "end": "21:00" }""")
             .alarms(LocalDate.parse("2026-12-28")).single { it.name == "x" }.let { it.group to it.dayText }
@@ -235,16 +277,16 @@ class ScheduleTest {
     }
 
     @Test fun `지금 시간표가 정한 대로인지`() {
-        if (!real.updated.startsWith("2026-12-28")) return // 시간표를 바꾸면 이 검사는 건너뛰어요
+        if (!real.updated.startsWith("2026-12-29")) return // 시간표를 바꾸면 이 검사는 건너뛰어요
         fun all(d: String) = real.itemsOn(LocalDate.parse(d))
-        fun rings(d: String) = all(d).filter { it.ring != Ring.NONE }.onEach { assertEquals(Ring.LOUD, it.ring) }.map { "${hhmm(it.start)} ${it.name}" }
+        fun rings(d: String) = all(d).filter { it.ring != Ring.NONE }.map { "${hhmm(it.start)} ${it.name}" + if (it.ring == Ring.BUZZ) " 진동" else "" }
         var d = LocalDate.parse("2026-12-28")
         while (d <= real.until) {
             val s = d.toString()
             assertEquals(s, real.worksOn(d.plusDays(1)), all(s).any { it.name == "점심 싸기" }) // 다음 날 출근할 때만
-            // 기상과 출근만 울리고 나머지는 일정으로만
+            // 기상과 출근만 울리고, 점심은 시각을 고르면 진동만, 나머지는 일정으로만
             assertEquals(s, when {
-                real.worksOn(d) -> listOf("07:00 기상", "07:30 출근 출발")
+                real.worksOn(d) -> listOf("07:00 기상", "07:30 출근 출발", "12:30 점심 진동")
                 d.dayOfWeek == DayOfWeek.SUNDAY -> listOf("10:00 기상")
                 else -> emptyList<String>()
             }, rings(s))

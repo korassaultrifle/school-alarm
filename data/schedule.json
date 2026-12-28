@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-28 20:30",
+  "updated": "2026-12-29 00:40",
   "title": "겨울방학",
   "from": "2026-12-26",
   "until": "2027-02-28",
@@ -21,7 +21,7 @@
     { "name": "출근 출발", "icon": "걷기", "color": "아침", "days": "월화수목금", "start": "07:30", "end": "07:40", "ring": "loud", "button": "출발했어요", "work": true },
     { "name": "말씀 통독", "icon": "책", "color": "맑은아침", "note": "출근길", "days": "월화수목금", "start": "07:40", "end": "08:50", "ring": "none", "work": true },
     { "name": "알바", "icon": "가방", "color": "오전", "days": "월화수목금", "start": "09:00", "end": "18:00", "ring": "none", "work": true },
-    { "name": "점심", "icon": "그릇", "color": "한낮", "note": "아니면 13:30", "days": "월화수목금", "start": "12:30", "end": "13:30", "ring": "none", "work": true },
+    { "name": "점심", "icon": "그릇", "color": "한낮", "note": "아니면 13:30", "days": "월화수목금", "start": "12:30", "end": "13:30", "or": "13:30", "ask": "11:00", "ring": "none", "work": true },
     { "name": "일본어", "icon": "히라가나", "color": "노을", "note": "퇴근길", "days": "월화수목금", "start": "18:10", "end": "19:20", "ring": "none", "work": true },
     { "name": "집 근력 운동", "icon": "역기", "color": "저녁", "note": "30분", "days": "월수금", "start": "20:10", "end": "20:40", "ring": "none", "work": true },
     { "name": "블로그", "icon": "연필", "color": "저녁", "days": "화", "start": "20:10", "end": "21:10", "ring": "none", "work": true },

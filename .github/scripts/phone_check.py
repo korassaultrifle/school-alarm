@@ -1,6 +1,6 @@
 """가상 폰의 시계를 돌려 가며 알람이 울리는지 확인하고 화면을 shots/에 남겨요.
 
-쓰는 법: phone_check.py day | ignore | reboot | galaxy | update | switch (동시에 돌려서 시간을 줄여요)
+쓰는 법: phone_check.py day | ignore | reboot | galaxy | update | switch | lunch | renew (동시에 돌려서 시간을 줄여요)
 """
 import datetime
 import os
@@ -86,8 +86,8 @@ def calm():
 def tap(text, part=False):
     calm()
     for n in ui().iter("node"):
-        t = n.get("text") or n.get("content-desc") or ""
-        if t == text or (part and text in t):
+        names = [t for t in (n.get("text"), n.get("content-desc")) if t]
+        if text in names or (part and any(text in t for t in names)):
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
             sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
             time.sleep(2)
@@ -105,6 +105,11 @@ def check(name, ok, detail=""):
 def ringing():
     """알람 소리가 나는 중인지 (알람 용도로 재생 중인 플레이어가 있는지)"""
     return any("USAGE_ALARM" in line and "state:started" in line for line in sh("dumpsys audio").splitlines())
+
+
+def buzzes():
+    """이 앱이 낸 진동들. 폰이 기억하고 있는 최근 진동에서 찾아요"""
+    return [line.strip() for line in sh("dumpsys vibrator_manager").splitlines() if PKG in line]
 
 
 def service():
@@ -171,7 +176,7 @@ def cut():
     """잘려 보이는 시각. 오른쪽 칸이 좁아져서 12:30이 12로 보인 적이 있어요"""
     wide = {}
     for n in ui().iter("node"):
-        if re.fullmatch(r"\d\d:\d\d", n.get("text") or ""):
+        if re.fullmatch(r"\d\d:\d\d", n.get("text") or "") and n.get("clickable") != "true":  # 시각을 고르는 큰 버튼은 빼고
             x1, _, x2, _ = map(int, re.findall(r"\d+", n.get("bounds")))
             wide[n.get("text")] = x2 - x1
     return {t: w for t, w in wide.items() if w < max(wide.values()) - 4}
@@ -203,15 +208,26 @@ print("안드로이드", sh("getprop ro.build.version.release").strip(), "API", 
 print(adb("install", "-r", "old.apk" if PART == "update" else "school-alarm-phone.apk"))
 
 
+def renewable():
+    """폰 설정의 「이 출처 허용」을 켜요. 앱이 스스로 새 버전으로 바뀌는 데 필요해요"""
+    sh(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow")
+
+
+def open_app():
+    awake()
+    sh(f"am start -W -n {PKG}/.MainActivity")
+    wait(5)
+    calm()
+
+
 def ready():
     """권한과 설정을 다 켠 상태로 앱을 열어요"""
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
     sh(f"dumpsys deviceidle whitelist +{PKG}")
     sh("cmd media_session volume --stream 4 --set 6")
-    awake()
-    sh(f"am start -W -n {PKG}/.MainActivity")
-    wait(5)
-    calm()
+    if PART != "renew":
+        renewable()
+    open_app()
 
 
 def day():
@@ -233,6 +249,7 @@ def day():
     check("배터리 설정 안내가 보임", any("배터리" in t for t in seen), seen)
     sh(f"dumpsys deviceidle whitelist +{PKG}")
     sh("cmd media_session volume --stream 4 --set 6")
+    renewable()
     sh("input keyevent KEYCODE_HOME")
     wait(2)
     sh(f"am start -W -n {PKG}/.MainActivity")
@@ -253,7 +270,7 @@ def day():
     whens = scheduled()
     print("걸린 알람:", whens)
     check("알람이 미리 여러 개 걸림", len(whens) >= 20, len(whens))
-    check("기상과 출근만 울림", {w[11:] for w in whens} == {"07:00:00", "07:30:00", "10:00:00"}, whens)
+    check("기상과 출근, 11시에 점심 묻기만 걸림", {w[11:] for w in whens} == {"07:00:00", "07:30:00", "10:00:00", "11:00:00"}, whens)
     check("화면이 꺼진 뒤에도 정각에", "2026-12-28 07:00:00" in whens and "2026-12-28 07:30:00" in whens, whens)
 
     # 07:00 기상: 화면 끄고, 깊은 절전 상태에서
@@ -307,6 +324,8 @@ def day():
     awake()
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(4)
+    check("점심 시각을 안 골랐으면 물어봄", "오늘 점심은 몇 시예요?" in texts() and "점심 시간이에요" not in texts(), texts())
+    check("12:30을 고름", tap("점심 12:30") and "2026-12-28 13:20:00" in scheduled(), scheduled()[:4])
     shot("09_낮")
     seen = texts()
     check("지금 할 일과 다음 일정", all(t in seen for t in ["점심 시간이에요", "다음은 18:10 일본어", "내일 07:00 기상", "지금"]) and any(re.fullmatch(r"5시간 \d+분 뒤", t) for t in seen), seen)
@@ -419,8 +438,13 @@ def galaxy():
         sh(f"am start -W -n {PKG}/.MainActivity")
         wait(5)
         calm()
-        shot(f"22_갤럭시_{name}_낮")
+        shot(f"22_갤럭시_{name}_점심묻기")
         check(f"시각이 다 보임 ({name})", not cut(), cut())
+        check(f"점심 고르기 ({name})", tap("점심 12:30") and "점심 시간이에요" in texts(), texts())
+        shot(f"22_갤럭시_{name}_낮")
+        tap("점심")
+        shot(f"28_갤럭시_{name}_점심창")
+        back()
         down()
         shot(f"23_갤럭시_{name}_낮_아래")
         sh(f"am force-stop {PKG}")
@@ -511,6 +535,125 @@ def switch():
     check("첫 화면은 켜짐으로", shown("모든 알람 켜짐"))
 
 
+def lunch():
+    # 점심 시각은 11시부터 알 수 있어요. 고른 날에만 진동이 와요
+    at = lambda day, t: f"2026-12-{day} {t}:00" in scheduled()
+    asks = "오늘 점심은 몇 시예요?"
+    set_time("2026-12-29 10:40:00")
+    ready()
+    seen = texts()
+    check("11시 전에는 안 물어봄", "다음은 점심, 12:30이나 13:30" in seen and asks not in seen, seen)
+    check("고르기 전에는 점심 진동이 없음", at(29, "11:00") and not at(29, "12:30") and not at(29, "13:20"), scheduled()[:4])
+    sh("input keyevent KEYCODE_HOME")
+    sh("input keyevent KEYCODE_SLEEP")
+    set_time("2026-12-29 10:59:45")
+    check("11시에 알림으로 물어봄", until(lambda: asks in notes(), 45))
+    wait(3)
+    check("소리도 진동도 없음", not ringing() and not buzzes(), buzzes())
+    awake()
+    sh("cmd statusbar expand-notifications")
+    wait(3)
+    shot("50_점심_묻는알림")
+    check("알림에서 13:30을 고름", tap("13:30"))
+    shot("51_점심_고른알림")
+    check("고른 시각에 맞춰 걸림", at(29, "13:30") and at(29, "14:20") and not at(29, "12:30"), scheduled()[:4])
+    sh("cmd statusbar collapse")
+    check("묻는 알림은 사라짐", until(lambda: asks not in notes() and "오늘 점심 13:30" not in notes(), 20))
+
+    sh("input keyevent KEYCODE_SLEEP")
+    set_time("2026-12-29 13:29:45")
+    check("13:30에 진동이 옴", until(buzzes, 45))
+    check("소리는 안 남", not ringing() and not service() and "점심 시간이에요" in notes())
+    print("   진동:", buzzes())
+    once = len(buzzes())
+    set_time("2026-12-29 14:19:45")
+    check("끝나기 10분 전에 또 진동", until(lambda: len(buzzes()) > once, 45), buzzes())
+    check("10분 남았다고 보임", "점심 10분 남았어요" in notes() and not ringing())
+    awake()
+    sh("cmd statusbar expand-notifications")
+    wait(3)
+    shot("52_점심_10분전")
+    sh("cmd statusbar collapse")
+
+    # 다음 날은 앱에서 고르고, 창에서 바꿔 보기
+    set_time("2026-12-30 11:20:00")
+    open_app()
+    check("앱 맨 위에서 물어봄", asks in texts() and "다음 알람" in texts(), texts())
+    check("다음 알람에는 소리 나는 것만", "내일 07:00 기상" in texts(), texts())
+    shot("53_점심_앱에서")
+    check("12:30을 고르면 일정에 들어감", tap("점심 12:30") and "다음은 12:30 점심" in texts() and at(30, "12:30") and at(30, "13:20"), texts())
+    check("시각이 다 보임", not cut(), cut())
+    shot("54_점심_고른뒤")
+    check("창에서 13:30으로 바꿈", tap("점심") and tap("점심 13:30") and at(30, "13:30") and at(30, "14:20") and not at(30, "12:30"), scheduled()[:4])
+    shot("55_점심_창")
+    check("진동 끄기", tap("진동") and "진동이 안 와요" in texts() and not at(30, "13:30") and not at(30, "14:20"), scheduled()[:4])
+    check("진동 다시 켜기", tap("진동") and at(30, "13:30"), scheduled()[:4])
+    tap("확인")
+
+    # 안 고른 날은 점심 내내 조용
+    sh("input keyevent KEYCODE_HOME")
+    set_time("2026-12-31 10:59:45")
+    check("다음 날 또 물어봄", until(lambda: asks in notes(), 45))
+    before = len(buzzes())
+    for t in ("12:29:45", "13:19:45", "13:29:45"):
+        set_time(f"2026-12-31 {t}")
+        wait(30)
+    check("안 고른 날은 점심 내내 조용", len(buzzes()) == before and not ringing(), buzzes())
+
+
+def renew():
+    # 앱이 스스로 새 버전으로 바뀌는지. 한 버전 높은 앱이 시험용 자리(phone-test)에 올라가 있어요
+    version = lambda: int(re.search(r"versionCode=(\d+)", sh(f"dumpsys package {PKG}"))[1])
+    out = "새 앱이 나왔어요"
+    sh("settings put global haru_channel phone-test")
+    set_time("2026-12-29 21:00:00")
+    ready()
+    first = version()
+    check("처음엔 켜 달라고 함", "앱이 스스로 새로워지게" in texts(), texts())
+    shot("60_스스로새로워지게")
+    check("누르면 폰 설정이 열림", tap("켜기") and PKG + "/.MainActivity" not in top(), top())
+    shot("61_폰설정")
+    renewable()
+    open_app()
+    check("켜면 새 앱이 나왔다고 보임", until(lambda: out in texts(), 60), texts())
+    shot("62_새앱")
+    wait(15)  # 미리 받는 시간
+    sh("input keyevent KEYCODE_HOME")
+    check("앱에서 나가면 스스로 바뀜", until(lambda: version() > first, 90), f"{first} {version()}")
+    print("   ", first, "->", version(), "|", top())
+    check("알람이 다시 걸림", until(lambda: "2026-12-30 07:00:00" in scheduled() and len(scheduled()) >= 20, 40), scheduled()[:4])
+    sh("input keyevent KEYCODE_SLEEP")
+    set_time("2026-12-30 06:59:40")
+    check("바뀐 뒤 앱을 안 열어도 07:00에 울림", until(ringing, 60))
+    check("일어났어요 누름", until(lambda: "AlarmActivity" in top(), 10) and tap("일어났어요") and not ringing())
+    open_app()
+    check("바뀐 뒤에는 카드가 없음", out not in texts() and "앱이 스스로 새로워지게" not in texts(), texts())
+
+    # 알람이 가까우면 미뤄요
+    adb("uninstall", PKG)
+    print(adb("install", "school-alarm-phone.apk"))
+    set_time("2026-12-30 06:53:00")
+    renewable()
+    ready()
+    check("새 앱이 또 보임", until(lambda: out in texts(), 60), texts())
+    wait(15)
+    sh("input keyevent KEYCODE_HOME")
+    wait(20)
+    check("기상 10분 전에는 안 바꿈", version() == first, version())
+
+    # 눌러서 바꾸기
+    set_time("2026-12-30 21:00:00")
+    open_app()
+    check("바꾸기를 누름", tap("바꾸기"))
+    shot("63_바꾸는중")
+    check("눌러서도 바뀜", until(lambda: version() > first, 90), f"{first} {version()}")
+    check("다 바뀌었다고 알려 줌", until(lambda: "새 앱으로 바뀌었어요" in notes(), 20))
+    shot("64_바뀐뒤")
+    open_app()
+    check("전체 탭의 새로고침", tap("전체") and tap("새로고침"), texts())
+    shot("65_전체탭")
+
+
 def update():
     # 쓰던 앱(릴리스에 올라가 있는 것) 위에 새 앱을 덮어 깔고, 열지 않은 채로 아침
     set_time("2026-12-27 22:00:00")
@@ -531,7 +674,7 @@ def update():
     check("일어났어요 누름", tap("일어났어요") and not ringing())
 
 
-{"day": day, "ignore": ignore, "reboot": reboot, "galaxy": galaxy, "update": update, "switch": switch}[PART]()
+{"day": day, "ignore": ignore, "reboot": reboot, "galaxy": galaxy, "update": update, "switch": switch, "lunch": lunch, "renew": renew}[PART]()
 
 print("\n로그\n" + "\n".join(x for x in adb("logcat", "-d", "-s", "HaruAlarm:*", "AndroidRuntime:E").splitlines()[-300:]))
 print("\n실패:", failed or "없음")

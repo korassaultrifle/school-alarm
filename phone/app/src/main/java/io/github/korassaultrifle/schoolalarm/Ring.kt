@@ -71,7 +71,7 @@ class RingService : Service() {
         ServiceCompat.startForeground(this, 10, notification(ev, quiet = watching), type)
         if (watching) startActivity(Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         play()
-        vibrate()
+        vibrate(longArrayOf(0, 700, 500), repeat = 0)
         AlarmActivity.refresh()
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed(::giveUp, RING_MS)
@@ -168,20 +168,6 @@ class RingService : Service() {
             ?: start { p -> resources.openRawResourceFd(R.raw.alarm).use { p.setDataSource(it.fileDescriptor, it.startOffset, it.length) } }
     }
 
-    private fun vibrate() {
-        val effect = VibrationEffect.createWaveform(longArrayOf(0, 700, 500), 0)
-        if (Build.VERSION.SDK_INT >= 33) {
-            vibrator().vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator().vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
-        }
-    }
-
-    private fun vibrator(): Vibrator =
-        if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator
-        else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
-
     companion object {
         const val STOP = "stop"
         const val AGAIN = "again"
@@ -212,6 +198,21 @@ class RingService : Service() {
                 Alarms.backup(ctx, ev)
             }
         }
+    }
+}
+
+private fun Context.vibrator(): Vibrator =
+    if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator
+    else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+
+/** 알람 자격의 진동이라 폰이 무음이어도 와요. pattern은 쉬고 울리는 시간(밀리초), repeat이 0이면 계속 */
+fun Context.vibrate(pattern: LongArray, repeat: Int = -1) {
+    val effect = VibrationEffect.createWaveform(pattern, repeat)
+    if (Build.VERSION.SDK_INT >= 33) {
+        vibrator().vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+    } else {
+        @Suppress("DEPRECATION")
+        vibrator().vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
     }
 }
 

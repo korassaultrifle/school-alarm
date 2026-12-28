@@ -51,7 +51,12 @@ class AlarmList(app: MainActivity) : Page(app) {
                 val tile = app.tile(Icons.of(one.icon), one.color)
                 val name = app.name(one.name)
                 val toggle = Toggle(app)
-                val memo = listOf(hhmm(one.start), one.dayText, if (one.ring == Ring.LOUD) "끌 때까지 울려요" else "").filter { it.isNotEmpty() }.joinToString(", ")
+                val how = when (one.ring) {
+                    Ring.LOUD -> "끌 때까지 울려요"
+                    Ring.BUZZ -> "진동만"
+                    else -> ""
+                }
+                val memo = listOf(one.startsText.ifEmpty { hhmm(one.start) }, one.dayText, how).filter { it.isNotEmpty() }.joinToString(", ")
                 val row = app.row(tile, name, app.memo(memo), toggle)
                 row.pressSwitch {
                     Alarms.switch(app, Store.switches(app).flip(one, app.keys()))

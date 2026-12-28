@@ -8,8 +8,8 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.pow
 
-/** LOUD = 끌 때까지 울림, SOFT = 알림 한 번, NONE = 일정으로만. 켜면 알림 한 번 */
-enum class Ring { LOUD, SOFT, NONE }
+/** LOUD = 끌 때까지 울림, SOFT = 알림 한 번, NONE = 일정으로만. 켜면 알림 한 번. BUZZ = 시각을 고른 날에만 소리 없이 진동 */
+enum class Ring { LOUD, SOFT, NONE, BUZZ }
 
 data class Item(
     val name: String,
@@ -28,7 +28,37 @@ data class Item(
     val skip: Set<LocalDate>,
     val color: Int,
     val icon: String,
+    val starts: List<Int> = emptyList(), // 그날그날 고르는 시작 시각들. 점심은 12:30이나 13:30
+    val askFrom: Int = 0, // 언제부터 고를 수 있는지
+    val chosen: Boolean = false, // 그날 시각을 골랐는지
 ) {
+    /** 골라야 하는데 아직 안 고른 일정 */
+    val undecided: Boolean get() = starts.isNotEmpty() && !chosen
+
+    /** 끝나는 시각. 아직 안 골랐으면 가장 늦은 쪽으로 봐요 */
+    val lastEnd: Int get() = if (undecided) starts.last() + end - start else end
+
+    /** "12:30이나 13:30" */
+    val startsText: String get() = starts.joinToString("이나 ", transform = ::hhmm)
+
+    /** 시각을 고른 일정. "아니면 13:30" 같은 설명은 이제 필요 없어요 */
+    fun at(minute: Int): Item =
+        if (minute !in starts) this else copy(start = minute, end = minute + end - start, note = "", chosen = true)
+
+    /** 아직 안 골랐으면 조용히 물어보고, 골랐으면 시작할 때와 끝나기 10분 전에 진동 */
+    fun buzzes(d: LocalDate): List<AlarmEvent> {
+        fun event(minute: Int, title: String, note: String) =
+            AlarmEvent(d.atStartOfDay().plusMinutes(minute.toLong()), title, note, color = color, icon = icon, buzz = !undecided, ask = undecided)
+        if (undecided) return listOf(event(askFrom, askText, "고르면 끝나기 10분 전에 진동으로 알려 줘요"))
+        return listOf(
+            event(start, "$name 시간이에요", "${hhmm(end - 10)}에 한 번 더 진동이 와요"),
+            event(end - 10, "$name 10분 남았어요", "${hhmm(end)}까지예요"),
+        )
+    }
+
+    /** "오늘 점심은 몇 시예요?" */
+    val askText: String get() = "오늘 $name${if (endsClosed(name)) "은" else "는"} 몇 시예요?"
+
     fun fallsOn(d: LocalDate): Boolean = when {
         d in skip -> false
         on != null -> d == on
@@ -43,7 +73,7 @@ data class Item(
         when (ring) {
             Ring.LOUD -> "끌 때까지 울려요"
             Ring.SOFT -> ""
-            Ring.NONE -> "${hhmm(end)}까지"
+            Ring.NONE, Ring.BUZZ -> "${hhmm(end)}까지"
         }
     }
 
@@ -82,6 +112,8 @@ data class AlarmEvent(
     val link: String = "",
     val color: Int = DAWN,
     val icon: String = "종",
+    val buzz: Boolean = false, // 소리 없이 진동만
+    val ask: Boolean = false, // 소리도 진동도 없이 물어보기만
 )
 
 /**
@@ -142,7 +174,11 @@ class Schedule(
     val until: LocalDate,
     private val holidays: Map<LocalDate, String>,
     private val items: List<Item>,
+    private val picks: Map<LocalDate, Int> = emptyMap(),
 ) {
+    /** 그날 고른 점심 시각을 넣은 시간표 */
+    fun with(picks: Map<LocalDate, Int>) = Schedule(updated, until, holidays, items, picks)
+
     private val lastDay: LocalDate = items.fold(until) { a, it ->
         val b = it.on ?: it.until
         if (b > a) b else a
@@ -157,7 +193,15 @@ class Schedule(
         val off = d in holidays || d in daysOff
         val tomorrow = d.plusDays(1)
         val worksTomorrow = tomorrow !in daysOff && worksOn(tomorrow)
-        return items.filter { it.fallsOn(d) && !(off && it.work) && (worksTomorrow || !it.eve) }.sortedBy { it.start }
+        return items.filter { it.fallsOn(d) && !(off && it.work) && (worksTomorrow || !it.eve) }
+            .map { one -> picks[d]?.let(one::at) ?: one }
+            .sortedBy { it.start }
+    }
+
+    /** 지금 시각을 골라야 하는 일정. 11시부터 점심이 끝날 무렵까지 */
+    fun toPick(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet()): Item? {
+        val minute = now.hour * 60 + now.minute
+        return itemsOn(now.toLocalDate(), daysOff).firstOrNull { it.undecided && minute >= it.askFrom && minute < it.lastEnd - 10 }
     }
 
     /** 알람 목록: 원래 울리는 것과 따로 켠 것(extra). 이미 끝난 일정은 빼요 */
@@ -173,7 +217,7 @@ class Schedule(
         val today = now.toLocalDate()
         val minute = now.hour * 60 + now.minute
         val items = itemsOn(today, daysOff)
-        val live = items.lastOrNull { minute >= it.start && minute < it.end } // 겹치면 나중에 시작한 것
+        val live = items.lastOrNull { minute >= it.start && minute < it.end && !it.undecided } // 겹치면 나중에 시작한 것
         val next = items.firstOrNull { it.start > minute }
         if (next != null && next === items.first()) return "오늘은 ${hhmm(next.start)}에 시작해요" to "첫 일정은 ${isA(next.name)}"
         val title = when {
@@ -182,7 +226,7 @@ class Schedule(
             next == null -> "오늘 일정이 끝났어요"
             else -> "쉬는 시간이에요"
         }
-        if (next != null) return title to "다음은 ${hhmm(next.start)} ${next.name}"
+        if (next != null) return title to if (next.undecided) "다음은 ${next.name}, ${next.startsText}" else "다음은 ${hhmm(next.start)} ${next.name}"
         val later = generateSequence(today.plusDays(1)) { it.plusDays(1) }.takeWhile { it <= lastDay }
             .firstNotNullOfOrNull { d -> itemsOn(d, daysOff).firstOrNull()?.let { "${nearDay(d, today)}${hhmm(it.start)} ${it.name}" } }
         return title to (later ?: "새 시간표가 필요해요")
@@ -190,16 +234,27 @@ class Schedule(
 
     /** now 뒤에 울릴 것들을 가까운 순서로 */
     fun eventsAfter(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet(), limit: Int = 1, switches: Switches = Switches()): List<AlarmEvent> =
+        events(now, daysOff, switches).take(limit).toList()
+
+    /** 첫 화면에 적는 다음 알람. 소리가 나는 것만 */
+    fun nextRing(now: LocalDateTime, daysOff: Set<LocalDate>, switches: Switches): AlarmEvent? =
+        events(now, daysOff, switches).firstOrNull { !it.buzz && !it.ask }
+
+    private fun events(now: LocalDateTime, daysOff: Set<LocalDate>, switches: Switches): Sequence<AlarmEvent> =
         generateSequence(now.toLocalDate()) { it.plusDays(1) }
             .takeWhile { it <= lastDay }
             .flatMap { eventsOn(it, daysOff, switches).asSequence() }
             .filter { it.at > now }
-            .take(limit)
-            .toList()
+
+    /** 하루에 울릴 것들. 같은 시각이면 소리 나는 것만 남겨요 */
+    private fun eventsOn(d: LocalDate, daysOff: Set<LocalDate>, switches: Switches): List<AlarmEvent> {
+        val (buzz, ring) = itemsOn(d, daysOff).filter(switches::on).partition { it.ring == Ring.BUZZ }
+        return (rings(d, ring) + buzz.flatMap { it.buzzes(d) }).distinctBy { it.at }.sortedBy { it.at }
+    }
 
     /** 같은 시각에 시작하는 일정은 알람 하나로 합쳐요 */
-    private fun eventsOn(d: LocalDate, daysOff: Set<LocalDate>, switches: Switches): List<AlarmEvent> =
-        itemsOn(d, daysOff).filter(switches::on).groupBy { it.start }.map { (minute, same) ->
+    private fun rings(d: LocalDate, items: List<Item>): List<AlarmEvent> =
+        items.groupBy { it.start }.map { (minute, same) ->
             val main = same.firstOrNull { it.ring == Ring.LOUD } ?: same.first()
             AlarmEvent(
                 at = d.atStartOfDay().plusMinutes(minute.toLong()),
@@ -235,12 +290,14 @@ class Schedule(
             val days = o.optString("days").map { DayOfWeek.of(KO.indexOf(it) + 1) }.toSet()
             require(on != null || days.isNotEmpty()) { "요일이나 날짜가 없어요: $o" }
             val skip = o.optJSONArray("skip")
+            val start = minutes(o.getString("start"))
+            val other = o.optString("or").ifEmpty { null }?.let(::minutes) // 다른 시각일 수도 있는 일정
             return Item(
                 name = o.getString("name"),
                 note = o.optString("note"),
-                start = minutes(o.getString("start")),
+                start = start,
                 end = minutes(o.getString("end")),
-                ring = when (val r = o.optString("ring", "soft")) {
+                ring = if (other != null) Ring.BUZZ else when (val r = o.optString("ring", "soft")) {
                     "loud" -> Ring.LOUD
                     "soft" -> Ring.SOFT
                     "none" -> Ring.NONE
@@ -257,6 +314,8 @@ class Schedule(
                 skip = if (skip == null) emptySet() else List(skip.length()) { LocalDate.parse(skip.getString(it)) }.toSet(),
                 color = color(colors?.optString(o.optString("color")).orEmpty()),
                 icon = o.optString("icon"),
+                starts = if (other == null) emptyList() else listOf(start, other).sorted(),
+                askFrom = if (other == null) 0 else minutes(o.optString("ask", "00:00")),
             )
         }
 
@@ -286,8 +345,11 @@ fun nearDay(d: LocalDate, today: LocalDate): String = when (d) {
     else -> weekday(d) + " "
 }
 
+/** 받침으로 끝나는지 */
+private fun endsClosed(word: String): Boolean = (word.last() - '가') % 28 != 0
+
 /** "새해 첫날이에요", "설 연휴예요". 받침이 있으면 이에요 */
-fun isA(word: String): String = word + if ((word.last() - '가') % 28 != 0) "이에요" else "예요"
+fun isA(word: String): String = word + if (endsClosed(word)) "이에요" else "예요"
 
 fun hhmm(minute: Int): String = "%02d:%02d".format(minute / 60 % 24, minute % 60)
 fun hhmm(t: LocalDateTime): String = hhmm(t.hour * 60 + t.minute)

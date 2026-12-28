@@ -10,10 +10,13 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -22,6 +25,7 @@ object Alarms {
     private const val SOFT = "soft"
     private const val BACKUP = "backup"
     private const val QUIET = "quiet"
+    private const val PEEK = "peek"
     const val SNOOZE_MIN = 5L
 
     private const val FIRST = 100 // 알람 자리 번호 100~123
@@ -30,6 +34,8 @@ object Alarms {
     private const val SOFT_ID = 11
     private const val BACKUP_ID = 12
     private const val QUIET_ID = 13
+    private const val PEEK_ID = 14
+    private const val ASK_ID = 15
 
     fun canExact(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
@@ -54,6 +60,21 @@ object Alarms {
         Store.setRung(ctx, LocalDateTime.now()) // 꺼 둔 동안 지나간 알람이 켜자마자 울리지 않게
         if (to.allOff) cancelLater(ctx)
         reschedule(ctx)
+    }
+
+    /** 오늘 점심 시각을 고르면 그 시각에 맞춰 다시 걸어요 */
+    fun pick(ctx: Context, d: LocalDate, minute: Int) {
+        Store.setPick(ctx, d, minute)
+        Store.setRung(ctx, LocalDateTime.now()) // 방금 지나간 시각을 골라도 바로 진동이 오지 않게
+        NotificationManagerCompat.from(ctx).cancel(ASK_ID)
+        reschedule(ctx)
+    }
+
+    /** 지금 울리는 것도, 10분 안에 울릴 것도 없는지 */
+    fun calm(ctx: Context): Boolean {
+        val now = LocalDateTime.now()
+        val next = Store.load(ctx).eventsAfter(now.minusMinutes(1), Store.daysOff(ctx), switches = Store.switches(ctx)).firstOrNull()
+        return RingService.current == null && laterAt(ctx) == null && (next == null || next.at > now.plusMinutes(10))
     }
 
     private fun set(ctx: Context, code: Int, ev: AlarmEvent, round: Int) {
@@ -103,6 +124,11 @@ object Alarms {
             enableVibration(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
+        nm.createNotificationChannel(NotificationChannel(PEEK, "소리 없이 뜨는 알림", NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(null, null)
+            enableVibration(false)
+        })
+        nm.createNotificationChannel(NotificationChannel(QUIET, "조용한 안내", NotificationManager.IMPORTANCE_LOW))
     }
 
     fun openApp(ctx: Context, link: String = ""): PendingIntent = PendingIntent.getActivity(
@@ -130,24 +156,70 @@ object Alarms {
     /** 다 꺼 둔 동안 소리 없이 떠 있어요. 다시 켜는 걸 잊고 잠들지 않게 */
     private fun remind(ctx: Context, off: Boolean) {
         if (!off) return NotificationManagerCompat.from(ctx).cancel(QUIET_ID)
-        ctx.getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(QUIET, "알람을 꺼 뒀을 때", NotificationManager.IMPORTANCE_LOW))
-        post(ctx, QUIET_ID, NotificationCompat.Builder(ctx, QUIET)
+        channels(ctx)
+        post(ctx, QUIET_ID, quiet(ctx, "알람이 꺼져 있어요", "켤 때까지 아무것도 안 울려요").setOngoing(true).build())
+    }
+
+    /** 소리 없이 진동만 세 번. 무음이어도 와요 */
+    fun buzz(ctx: Context, ev: AlarmEvent) {
+        Log.i(TAG, "진동: ${ev.title} ${ev.at}")
+        ctx.vibrate(longArrayOf(0, 600, 300, 600, 300, 600))
+        peek(ctx, ev.title, ev.note)
+    }
+
+    /** 소리도 진동도 없이 화면 위에 잠깐 뜨는 알림 */
+    fun peek(ctx: Context, title: String, text: String) {
+        channels(ctx)
+        post(ctx, PEEK_ID, NotificationCompat.Builder(ctx, PEEK)
             .setSmallIcon(R.drawable.ic_alarm)
             .setColor(ctx.getColor(R.color.blue))
-            .setContentTitle("알람이 꺼져 있어요")
-            .setContentText("켤 때까지 아무것도 안 울려요")
+            .setContentTitle(title)
+            .setContentText(text)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(ctx))
-            .setOngoing(true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(15 * 60_000L)
+            .build())
+    }
+
+    /** 점심 시각을 조용히 물어봐요. 앱을 안 열고 알림에서 바로 고를 수 있어요 */
+    fun ask(ctx: Context, ev: AlarmEvent) {
+        if (Screen.front) return // 앱을 보고 있으면 첫 화면에서 물어봐요
+        val day = ev.at.toLocalDate()
+        val item = Store.load(ctx).itemsOn(day, Store.daysOff(ctx)).firstOrNull { it.undecided } ?: return
+        Log.i(TAG, "물어보기: ${ev.title}")
+        val n = quiet(ctx, ev.title, ev.note).setAutoCancel(true)
+            .setTimeoutAfter((item.lastEnd - 10 - item.askFrom) * 60_000L)
+        item.starts.forEachIndexed { i, minute ->
+            val pick = Intent(ctx, PickReceiver::class.java).putExtra("day", day.toString()).putExtra("minute", minute)
+            n.addAction(0, hhmm(minute), PendingIntent.getBroadcast(ctx, 20 + i, pick, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        }
+        post(ctx, ASK_ID, n.build())
+    }
+
+    /** 알림에서 골랐을 때 잠깐 보여 주는 답 */
+    fun picked(ctx: Context, d: LocalDate) {
+        val item = Store.load(ctx).itemsOn(d, Store.daysOff(ctx)).firstOrNull { it.chosen } ?: return
+        post(ctx, ASK_ID, quiet(ctx, "오늘 ${item.name} ${hhmm(item.start)}", "시작할 때와 ${hhmm(item.end - 10)}에 진동만 와요").setTimeoutAfter(6000).build())
+    }
+
+    private fun quiet(ctx: Context, title: String, text: String): NotificationCompat.Builder {
+        channels(ctx)
+        return NotificationCompat.Builder(ctx, QUIET)
+            .setSmallIcon(R.drawable.ic_alarm)
+            .setColor(ctx.getColor(R.color.blue))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(openApp(ctx))
             .setSilent(true)
             .setShowWhen(false)
-            .build())
     }
 
     /** 다른 알림을 치워요. 남아 있으면 안드로이드 16이 울리는 알림과 묶어서 끄는 버튼을 가려요 */
     fun clearOthers(ctx: Context) = NotificationManagerCompat.from(ctx).run {
-        cancel(SOFT_ID)
-        cancel(QUIET_ID)
+        listOf(SOFT_ID, QUIET_ID, PEEK_ID, ASK_ID).forEach { cancel(it) }
     }
 
     /** RingService를 못 띄웠을 때: 알림 자체가 알람 소리로 계속 울려요 */
@@ -181,6 +253,7 @@ fun Intent.putEvent(ev: AlarmEvent): Intent = putExtra("at", ev.at.toString())
     .putExtra("title", ev.title).putExtra("note", ev.note).putExtra("loud", ev.loud)
     .putExtra("button", ev.button).putExtra("link", ev.link)
     .putExtra("color", ev.color).putExtra("icon", ev.icon)
+    .putExtra("buzz", ev.buzz).putExtra("ask", ev.ask)
 
 fun Intent.event(): AlarmEvent? {
     val at = getStringExtra("at") ?: return null
@@ -188,6 +261,7 @@ fun Intent.event(): AlarmEvent? {
         LocalDateTime.parse(at), getStringExtra("title") ?: "알람", getStringExtra("note") ?: "",
         getBooleanExtra("loud", false), getStringExtra("button") ?: "끄기", getStringExtra("link") ?: "",
         getIntExtra("color", DAWN), getStringExtra("icon") ?: "",
+        getBooleanExtra("buzz", false), getBooleanExtra("ask", false),
     )
 }
 
@@ -203,10 +277,25 @@ class AlarmReceiver : BroadcastReceiver() {
         when {
             early || done || ev.isLate(now) -> Log.i(TAG, "넘김: ${ev.title} ${ev.at}")
             ev.loud -> RingService.start(ctx, ev, intent.getIntExtra("round", 0))
+            ev.ask -> Alarms.ask(ctx, ev)
+            ev.buzz -> {
+                Alarms.buzz(ctx, ev)
+                val wait = goAsync() // 진동이 끝날 때까지 폰이 잠들지 않게
+                Handler(Looper.getMainLooper()).postDelayed(wait::finish, 3000)
+            }
             else -> Alarms.soft(ctx, ev)
         }
         if (planned && !early && !done) Store.setRung(ctx, ev.at)
         Alarms.reschedule(ctx)
+    }
+}
+
+/** 점심 시각을 묻는 알림에서 시각을 눌렀을 때 */
+class PickReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val day = LocalDate.parse(intent.getStringExtra("day") ?: return)
+        Alarms.pick(ctx, day, intent.getIntExtra("minute", 0))
+        Alarms.picked(ctx, day)
     }
 }
 
@@ -215,5 +304,9 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Log.i(TAG, "다시 걸기: ${intent.action}")
         Alarms.reschedule(ctx)
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            RefreshJob.ensure(ctx)
+            Update.done(ctx)
+        }
     }
 }

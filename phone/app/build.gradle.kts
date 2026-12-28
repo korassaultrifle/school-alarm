@@ -14,7 +14,8 @@ android {
         applicationId = "io.github.korassaultrifle.schoolalarm"
         minSdk = 30
         targetSdk = 34
-        versionCode = (System.currentTimeMillis() / 60_000).toInt() // 나중에 만든 게 늘 더 커요
+        // 나중에 만든 게 늘 더 커요. NEXT는 스스로 바뀌는지 시험할 때 쓰는 한 버전 높은 앱
+        versionCode = (System.currentTimeMillis() / 60_000).toInt() + if (System.getenv("NEXT") != null) 1 else 0
         versionName = System.getenv("GITHUB_SHA")?.take(7) ?: "local"
     }
 
