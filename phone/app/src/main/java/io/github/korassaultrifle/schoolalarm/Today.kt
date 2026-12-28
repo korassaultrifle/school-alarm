@@ -83,7 +83,7 @@ class Today(app: MainActivity) : Page(app) {
         app.setup.card()?.let { setup.addView(it, app.wide().apply { bottomMargin = dp(10) }) }
         drawNext(today, event, left, off)
         drawWeek(today, daysOff)
-        drawList(now, event, left, daysOff, if (off) emptySet() else switches.muted)
+        drawList(now, event, left, daysOff, switches)
 
         rest.visibility = if (app.schedule.worksOn(day)) View.VISIBLE else View.GONE
         restName.text = if (day == today) "오늘은 알바 쉬기" else "${day.dayOfMonth}일은 알바 쉬기"
@@ -155,7 +155,7 @@ class Today(app: MainActivity) : Page(app) {
         }
     }
 
-    private fun drawList(now: LocalDateTime, event: AlarmEvent?, left: String, daysOff: Set<LocalDate>, muted: Set<String>) {
+    private fun drawList(now: LocalDateTime, event: AlarmEvent?, left: String, daysOff: Set<LocalDate>, switches: Switches) {
         val minute = if (day == now.toLocalDate()) now.hour * 60 + now.minute else -1
         val items = app.schedule.itemsOn(day, daysOff)
         val past = items.filter { minute >= it.end }
@@ -166,6 +166,7 @@ class Today(app: MainActivity) : Page(app) {
         when {
             holiday != null -> note(isA(holiday), "알바 쉬는 날이에요")
             items.isEmpty() -> note("알람이 없는 날이에요", if (day in daysOff) "알바를 쉬기로 했어요" else "푹 쉬어요")
+            items.size == past.size && !showPast -> note("오늘 일정이 끝났어요", "푹 쉬어요")
         }
         if (past.isNotEmpty()) list.addView(app.label(if (showPast) "지난 일정 접기" else "지난 일정 ${past.size}개 보기", 14f, app.getColor(R.color.soft), 600).apply {
             gravity = Gravity.CENTER
@@ -174,13 +175,11 @@ class Today(app: MainActivity) : Page(app) {
             press(0.98f) { showPast = !showPast; draw() }
         }, app.wide(side = 12).apply { bottomMargin = dp(8) })
 
-        if (items.isNotEmpty() && items.size == past.size && !showPast) note("오늘 일정이 끝났어요", "푹 쉬어요")
-
         for (one in if (showPast) items else items - past.toSet()) {
-            val silent = one.ring != Ring.NONE && one.key in muted
+            val silent = one.ring != Ring.NONE && one.key in switches.silent(app.keys())
             val rings = event != null && one.ring != Ring.NONE && event.at == day.atStartOfDay().plusMinutes(one.start.toLong())
             val state = when {
-                silent -> "꺼짐"
+                silent && !switches.allOff -> "꺼짐" // 모두 꺼 두면 맨 위에 크게 적혀 있어요
                 one === live -> "지금"
                 rings -> left
                 else -> ""

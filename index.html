@@ -256,8 +256,8 @@ function drawSchedule() {
 
   const items = itemsOn(toDate(day)), holiday = (S.holidays || {})[day], isToday = day === today;
   const note = (title, text) => `<p class="none"><b>${esc(title)}</b>${text}</p>`;
-  $("list").innerHTML = (holiday ? note(isA(holiday), "알바 쉬는 날이에요") : items.length ? "" : note("알람이 없는 날이에요", "푹 쉬어요"))
-    + (items.length && isToday && !open && items.every(it => nowM >= mins(it.end)) ? note("오늘 일정이 끝났어요", "푹 쉬어요") : "")
+  const done = isToday && !open && items.every(it => nowM >= mins(it.end));
+  $("list").innerHTML = (holiday ? note(isA(holiday), "알바 쉬는 날이에요") : !items.length ? note("알람이 없는 날이에요", "푹 쉬어요") : done ? note("오늘 일정이 끝났어요", "푹 쉬어요") : "")
     + rowsHtml(items, isToday ? nowM : -1, next && iso(addDays(now, next.ahead)) === day ? next : null);
 }
 
