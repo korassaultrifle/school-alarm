@@ -39,14 +39,14 @@ body {
 main { max-width: 440px; margin: 0 auto; padding: 8px 12px 120px; }
 h1, h2, p, figure { margin: 0; }
 h1 { padding: 20px 12px 16px; font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
+h1.big { padding: 24px 12px 0; font-size: 26px; }
+.next { padding: 4px 12px 20px; font-size: 16px; color: var(--muted); }
 h2 { font-size: 19px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
 button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .card { margin-bottom: 10px; padding: 22px 20px; border-radius: 22px; background: #fff; }
-.count { font-size: 25px; font-weight: 700; line-height: 1.3; letter-spacing: -.03em; }
-.until { margin-top: 2px; font-size: 16px; color: var(--muted); }
 
 .plan { padding: 18px 8px 8px; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 4px; margin-bottom: 12px; }
@@ -62,6 +62,8 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 .what b, .when b { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--text); }
 .what small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.4; color: var(--muted); }
 .when { flex: none; text-align: right; }
+.when svg { width: 17px; height: 17px; margin-right: 5px; vertical-align: -2px; color: var(--text); }
+.old .when svg { color: var(--muted); }
 .when small { display: block; margin-top: 1px; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--blue-text); }
 .old b { color: var(--muted); }
 .old .tile { background: var(--back) !important; color: var(--faint) !important; }
@@ -102,19 +104,16 @@ nav svg.i { width: 24px; height: 24px; }
 <body>
 <main>
   <div id="today">
-    <h1 id="date">오늘</h1>
-    <section class="card">
-      <p class="count" id="count">불러오는 중이에요</p>
-      <p class="until" id="until"></p>
-    </section>
+    <h1 class="big" id="now">불러오는 중이에요</h1>
+    <p class="next" id="next"></p>
     <section class="card plan">
       <div class="days" id="days"></div>
       <div id="list"></div>
     </section>
     <section class="card">
-      <h2>폰에서 알람으로 울리기</h2>
-      <p class="about">내려받은 파일을 눌러 설치하고, 앱을 한 번 열어 알림을 허용해 주세요. 시간표가 바뀌면 앱이 알아서 받아 가요.</p>
-      <a class="go" href="https://github.com/korassaultrifle/school-alarm/releases/download/phone-latest/school-alarm-phone.apk">알람 앱 내려받기</a>
+      <h2>폰 앱</h2>
+      <p class="about">종이 붙은 일정은 앱이 알람으로 울려요. 내려받은 파일을 눌러 설치하고, 앱을 한 번 열어 알림을 허용해 주세요.</p>
+      <a class="go" href="https://github.com/korassaultrifle/school-alarm/releases/download/phone-latest/school-alarm-phone.apk">앱 내려받기</a>
       <a class="go weak" href="timetable.ics" download="timetable.ics">캘린더 파일 받기</a>
     </section>
   </div>
@@ -171,13 +170,19 @@ function itemsOn(d) {
     .sort((a, b) => mins(a.start) - mins(b.start));
 }
 
-function nextAlarm(now) {
-  const nowM = now.getHours() * 60 + now.getMinutes();
-  for (let i = 0; i < 90; i++) {
-    const it = itemsOn(addDays(now, i)).find(it => it.ring !== "none" && (i > 0 || mins(it.start) > nowM));
-    if (it) return { it, ahead: i, left: i * 1440 + mins(it.start) - nowM };
+/** 맨 위에 적는 말: 지금 뭐 할 시간인지, 다음은 뭔지. 폰 앱의 nowAndNext와 같아요 */
+function nowAndNext(now) {
+  const nowM = now.getHours() * 60 + now.getMinutes(), items = itemsOn(now), holiday = (S.holidays || {})[iso(now)];
+  const live = items.filter(it => nowM >= mins(it.start) && nowM < mins(it.end)).pop(); // 겹치면 나중에 시작한 것
+  const next = items.find(it => mins(it.start) > nowM);
+  if (next && next === items[0]) return [`오늘은 ${next.start}에 시작해요`, `첫 일정은 ${isA(next.name)}`];
+  const title = live ? `${live.name} 시간이에요` : !items.length ? (holiday ? isA(holiday) : "오늘은 쉬는 날이에요") : next ? "쉬는 시간이에요" : "오늘 일정이 끝났어요";
+  if (next) return [title, `다음은 ${next.start} ${next.name}`];
+  for (let i = 1; i < 90; i++) {
+    const d = addDays(now, i), it = itemsOn(d)[0];
+    if (it) return [title, `${i === 1 ? "내일" : KO[d.getDay()] + "요일"} ${it.start} ${it.name}`];
   }
-  return null;
+  return [title, "새 시간표가 필요해요"];
 }
 
 /** "7시간 32분 뒤". 하루가 넘으면 분은 빼요 */
@@ -197,6 +202,7 @@ const isA = word => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 ? "
 
 // Tabler Icons (MIT). 폰 앱의 ic_*.xml과 같은 그림이에요
 const ICONS = {
+  종: "M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6M9 17v1a3 3 0 0 0 6 0v-1",
   해: "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7",
   체중계: "M3 7a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4zM12 7c1.956 0 3.724 .802 5 2.095l-2.956 2.904a3 3 0 0 0 -2.038 -.799a3 3 0 0 0 -2.038 .798l-2.956 -2.903a6.979 6.979 0 0 1 5 -2.095z",
   걷기: "M12 4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M7 21l3 -4M16 21l-2 -4l-3 -3l1 -6M6 12l2 -3l4 -1l3 3l3 1",
@@ -222,16 +228,18 @@ const icon = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><pat
 /** 이름 아래에 작게 적는 말 */
 const memoOf = it => it.note || (it.ring === "none" ? `${it.end}까지` : it.ring === "loud" ? "끌 때까지 울려요" : "");
 
-function rowsHtml(items, nowM, next) {
+/** nowM은 지금 시각(분). 오늘이 아니면 -1 */
+function rowsHtml(items, nowM) {
   const past = items.filter(it => nowM >= mins(it.end));
   const live = items.filter(it => nowM >= mins(it.start) && nowM < mins(it.end)).pop(); // 겹치면 나중에 시작한 것
+  const soon = nowM < 0 ? null : items.find(it => mins(it.start) > nowM);
   const row = it => {
     const memo = memoOf(it), color = colorOf(it);
-    const state = it === live ? "지금" : next && it.start === next.it.start && it.ring !== "none" ? remaining(next.left) : "";
+    const state = it === live ? "지금" : it === soon ? remaining(mins(it.start) - nowM) : "";
     return `<div class="row${past.includes(it) ? " old" : ""}">
       <span class="tile" style="background:${color};color:${inkOn(color)}">${icon(it.icon)}</span>
       <span class="what"><b>${esc(it.name)}</b>${memo ? `<small>${esc(memo)}</small>` : ""}</span>
-      <span class="when"><b>${it.start}</b>${state ? `<small>${state}</small>` : ""}</span></div>`;
+      <span class="when"><b>${it.ring === "none" ? "" : icon("종")}${it.start}</b>${state ? `<small>${state}</small>` : ""}</span></div>`;
   };
   return (past.length ? `<button type="button" class="fold">${open ? "지난 일정 접기" : `지난 일정 ${past.length}개 보기`}</button>` : "")
     + (open ? items : items.filter(it => !past.includes(it))).map(row).join("");
@@ -241,11 +249,7 @@ function drawSchedule() {
   if (!S) return;
   const now = new Date(), today = iso(now), nowM = now.getHours() * 60 + now.getMinutes();
 
-  const next = nextAlarm(now);
-  const word = !next || next.ahead === 0 ? "" : next.ahead === 1 ? "내일 " : KO[addDays(now, next.ahead).getDay()] + "요일 ";
-  $("date").textContent = longDate(now);
-  $("count").textContent = next ? `${remaining(next.left)}에 울려요` : "남은 알람이 없어요";
-  $("until").textContent = next ? `${word}${next.it.start} ${next.it.name}` : "새 시간표가 필요해요";
+  [$("now").textContent, $("next").textContent] = nowAndNext(now);
 
   if (picked && picked < today) picked = null;
   const day = picked || today;
@@ -257,8 +261,9 @@ function drawSchedule() {
   const items = itemsOn(toDate(day)), holiday = (S.holidays || {})[day], isToday = day === today;
   const note = (title, text) => `<p class="none"><b>${esc(title)}</b>${text}</p>`;
   const done = isToday && !open && items.every(it => nowM >= mins(it.end));
-  $("list").innerHTML = (holiday ? note(isA(holiday), "알바 쉬는 날이에요") : !items.length ? note("알람이 없는 날이에요", "푹 쉬어요") : done ? note("오늘 일정이 끝났어요", "푹 쉬어요") : "")
-    + rowsHtml(items, isToday ? nowM : -1, next && iso(addDays(now, next.ahead)) === day ? next : null);
+  $("list").innerHTML = (holiday ? (isToday ? note("알바 쉬는 날이에요", "푹 쉬어요") : note(isA(holiday), "알바 쉬는 날이에요")) // 오늘이면 맨 위에 무슨 날인지 적혀 있어요
+      : !items.length ? note("일정이 없는 날이에요", "푹 쉬어요") : done ? note("푹 쉬어요", `내일 일정은 ${addDays(now, 1).getDate()}일을 누르면 보여요`) : "")
+    + rowsHtml(items, isToday ? nowM : -1);
 }
 
 $("days").addEventListener("click", e => {
@@ -370,8 +375,8 @@ async function loadSchedule() {
     S = await res.json();
   } catch {
     if (!S) {
-      $("count").textContent = "시간표를 못 불러왔어요";
-      $("until").textContent = "인터넷을 확인하고 다시 열어 주세요";
+      $("now").textContent = "시간표를 못 불러왔어요";
+      $("next").textContent = "인터넷을 확인하고 다시 열어 주세요";
     }
   }
   drawSchedule();

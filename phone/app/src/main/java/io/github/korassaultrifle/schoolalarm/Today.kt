@@ -151,9 +151,10 @@ class Today(app: MainActivity) : Page(app) {
         list.removeAllViews()
         val holiday = app.schedule.holiday(day)
         when {
-            holiday != null -> note(isA(holiday), "알바 쉬는 날이에요")
+            holiday != null && minute < 0 -> note(isA(holiday), "알바 쉬는 날이에요")
+            holiday != null -> note("알바 쉬는 날이에요", "푹 쉬어요") // 오늘이면 맨 위에 무슨 날인지 적혀 있어요
             items.isEmpty() -> note("일정이 없는 날이에요", if (day in daysOff) "알바를 쉬기로 했어요" else "푹 쉬어요")
-            items.size == past.size && !showPast -> note("오늘 일정이 끝났어요", "푹 쉬어요")
+            items.size == past.size && !showPast -> note("푹 쉬어요", "내일 일정은 ${day.plusDays(1).dayOfMonth}일을 누르면 보여요")
         }
         if (past.isNotEmpty()) list.addView(app.label(if (showPast) "지난 일정 접기" else "지난 일정 ${past.size}개 보기", 14f, app.getColor(R.color.soft), 600).apply {
             gravity = Gravity.CENTER

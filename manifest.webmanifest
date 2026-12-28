@@ -1,7 +1,7 @@
 {
   "name": "하루 알리미",
   "short_name": "하루 알리미",
-  "description": "다음 알람과 오늘 일정, 체중 기록",
+  "description": "지금 할 일과 오늘 일정, 체중 기록",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

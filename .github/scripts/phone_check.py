@@ -277,11 +277,9 @@ def day():
     sh("dumpsys deviceidle unforce; dumpsys battery reset")
 
     # ── 07:05 체중 재기는 일정으로만. 기상은 5분 뒤 다시
-    set_time("2026-12-28 07:04:50")
-    wait(25)
-    check("07:05 체중 재기는 안 울림", "체중 재기" not in notes() and not ringing())
     set_time("2026-12-28 07:05:40")
     check("5분 뒤 다시 울림", until(ringing, 90))
+    check("07:05 체중 재기는 안 알려 줌", "체중 재기" not in notes() and "알림: 체중" not in sh("logcat -d -s HaruAlarm"))
     check("이 앱을 보는 중에도 알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
     wait(2)
     shot("06_다시울림")
