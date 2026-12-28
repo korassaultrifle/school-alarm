@@ -1,8 +1,7 @@
 package io.github.korassaultrifle.schoolalarm
 
-import android.view.View
+import android.widget.ImageView
 import android.widget.ScrollView
-import android.widget.TextView
 
 /** 아래 탭 하나의 화면 */
 abstract class Page(protected val app: MainActivity) {
@@ -22,21 +21,20 @@ abstract class Page(protected val app: MainActivity) {
 }
 
 /** 알람을 통째로 켜고 끄는 줄. 「오늘」과 「알람」 탭에 있어요 */
-class Power(private val app: MainActivity, memo: TextView? = null) {
-    private val name = app.name("모든 알람")
+class Power(private val app: MainActivity, tile: ImageView? = null) {
+    val name = app.name("모든 알람")
+    val memo = app.memo("")
     private val toggle = Toggle(app)
 
-    val view = app.row(null, name, memo, toggle).apply {
+    val view = app.row(tile, name, memo, toggle).apply {
         pressSwitch {
             Alarms.switch(app, Store.switches(app).flipAll(app.keys()))
             app.redraw()
         }
     }
 
-    fun show(off: Boolean, ink: Int) {
-        view.visibility = if (app.keys().isEmpty()) View.GONE else View.VISIBLE
+    fun show(off: Boolean) {
         view.contentDescription = if (off) "모든 알람 꺼짐" else "모든 알람 켜짐"
-        name.setTextColor(ink)
         toggle.show(!off)
     }
 }

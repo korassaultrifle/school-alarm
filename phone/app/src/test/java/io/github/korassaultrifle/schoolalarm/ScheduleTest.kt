@@ -93,9 +93,27 @@ class ScheduleTest {
         val mon = LocalDate.parse("2026-12-28")
         val wake = s.alarms(mon).single { it.name == "기상" }
         assertEquals("기상|12345", wake.key)
-        assertEquals("2026-12-28T07:05", s.eventsAfter(LocalDateTime.parse("2026-12-28T06:00"), muted = setOf(wake.key)).single().at.toString())
+        assertEquals("2026-12-28T07:05", s.eventsAfter(LocalDateTime.parse("2026-12-28T06:00"), switches = Switches(muted = setOf(wake.key))).single().at.toString())
         assertTrue(wake in s.itemsOn(mon))
-        assertTrue(s.eventsAfter(LocalDateTime.parse("2026-12-26T00:00"), muted = s.alarms(mon).map { it.key }.toSet()).isEmpty())
+        assertTrue(s.eventsAfter(LocalDateTime.parse("2026-12-26T00:00"), switches = Switches(muted = s.keys(mon))).isEmpty())
+        assertTrue(s.eventsAfter(LocalDateTime.parse("2026-12-26T00:00"), switches = Switches(allOff = true)).isEmpty())
+    }
+
+    @Test fun `원래 안 울리는 일정도 켜면 한 번 알려 준다`() {
+        val s = small()
+        val mon = LocalDate.parse("2026-12-28")
+        val job = s.itemsOn(mon).single { it.name == "알바" }
+        assertTrue(!Switches().on(job))
+        assertTrue(job !in s.alarms(mon))
+        val on = Switches().flip(job, s.keys(mon))
+        val ev = s.eventsAfter(LocalDateTime.parse("2026-12-28T08:00"), switches = on).single()
+        assertEquals("2026-12-28T09:00 알바 false", "${ev.at} ${ev.title} ${ev.loud}")
+        assertTrue(job in s.alarms(mon, on.extra))
+        val off = on.flip(job, s.keys(mon, on.extra)) // 다시 끄면 안 울리지만 알람 목록에는 남아요
+        assertTrue(!off.on(job) && job in s.alarms(mon, off.extra))
+        // 다 꺼 둔 동안 켜면 그것만
+        val only = Switches(allOff = true).flip(job, s.keys(mon))
+        assertEquals(listOf("알바", "알바"), s.eventsAfter(LocalDateTime.parse("2026-12-28T00:00"), limit = 2, switches = only).map { it.title })
     }
 
     @Test fun `전날 밤 일정은 다음 날 출근할 때만`() {
@@ -112,24 +130,44 @@ class ScheduleTest {
         val all = real.alarms(from)
         assertEquals(all.size, all.map { it.key }.toSet().size)
         assertTrue(all.all { it.group in listOf("평일", "토요일", "일요일", "주말", "하루만") })
-        assertTrue(real.eventsAfter(from.atStartOfDay(), limit = 100_000, muted = all.map { it.key }.toSet()).isEmpty())
+        assertTrue(real.eventsAfter(from.atStartOfDay(), limit = 100_000, switches = Switches(muted = real.keys(from))).isEmpty())
     }
 
     @Test fun `통째로 끄고 켜기`() {
-        val all = setOf("가", "나", "다")
-        val one = Switches(muted = setOf("나"))
+        val s = small()
+        val mon = LocalDate.parse("2026-12-28")
+        val all = s.keys(mon)
+        val (wake, weight, english) = s.alarms(mon)
+        fun Switches.rings() = s.alarms(mon).filter { on(it) }
+        val one = Switches().flip(weight, all)
+        assertEquals(listOf(wake, english), one.rings())
         assertTrue(!one.isOff(all))
         val off = one.flipAll(all)
-        assertTrue(off.isOff(all))
-        assertEquals(all, off.silent(all))
+        assertTrue(off.isOff(all) && off.rings().isEmpty())
         assertEquals(one, off.flipAll(all)) // 다시 켜도 하나씩 꺼 둔 것은 그대로
-        val only = off.flip("가", all) // 다 꺼 둔 동안 하나를 켜면 그것만 켜져요
-        assertEquals(setOf("나", "다"), only.silent(all))
+        val only = off.flip(wake, all) // 다 꺼 둔 동안 하나를 켜면 그것만 켜져요
+        assertEquals(listOf(wake), only.rings())
         assertTrue(!only.isOff(all))
-        val none = all.fold(Switches()) { s, key -> s.flip(key, all) } // 하나씩 다 꺼도 꺼진 거예요
+        val none = s.alarms(mon).fold(Switches()) { now, it -> now.flip(it, all) } // 하나씩 다 꺼도 꺼진 거예요
         assertTrue(none.isOff(all))
         assertEquals(Switches(), none.flipAll(all))
         assertTrue(!Switches(allOff = true).isOff(emptySet())) // 시간표가 끝나서 남은 알람이 없을 때
+    }
+
+    @Test fun `지금 할 일과 다음 일정`() {
+        val s = small(""", { "name": "점심", "days": "월", "start": "12:30", "end": "13:30", "ring": "none" }""")
+        fun at(t: String) = s.nowAndNext(LocalDateTime.parse(t)).run { "$first / $second" }
+        assertEquals("오늘은 07:00에 시작해요 / 첫 일정은 기상이에요", at("2026-12-28T00:30"))
+        assertEquals("기상 시간이에요 / 다음은 07:05 체중", at("2026-12-28T07:00"))
+        assertEquals("쉬는 시간이에요 / 다음은 09:00 알바", at("2026-12-28T08:00"))
+        assertEquals("점심 시간이에요 / 내일 07:00 기상", at("2026-12-28T13:00"))
+        assertEquals("알바 시간이에요 / 내일 07:00 기상", at("2026-12-28T17:59"))
+        assertEquals("오늘 일정이 끝났어요 / 내일 07:00 기상", at("2026-12-28T18:00"))
+        assertEquals("새해 첫날이에요 / 내일 11:00 영어", at("2027-01-01T09:00"))
+        assertEquals("오늘은 쉬는 날이에요 / 내일 07:00 기상", at("2027-01-03T09:00"))
+        assertEquals("오늘은 쉬는 날이에요 / 새 시간표가 필요해요", at("2027-01-11T09:00"))
+        val off = setOf(LocalDate.parse("2026-12-29"))
+        assertEquals("오늘 일정이 끝났어요" to "수요일 07:00 기상", s.nowAndNext(LocalDateTime.parse("2026-12-28T20:00"), off))
     }
 
     @Test fun `요일 글자`() {
@@ -208,7 +246,7 @@ class ScheduleTest {
             assertEquals(s, when {
                 real.worksOn(d) -> listOf("07:00 기상", "07:30 출근 출발")
                 d.dayOfWeek == DayOfWeek.SUNDAY -> listOf("10:00 기상")
-                else -> emptyList()
+                else -> emptyList<String>()
             }, rings(s))
             d = d.plusDays(1)
         }

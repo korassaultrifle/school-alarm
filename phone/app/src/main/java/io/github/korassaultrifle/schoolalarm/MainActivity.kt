@@ -131,8 +131,8 @@ class MainActivity : Screen() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) = redraw()
 
-    /** 켜고 끌 수 있는 알람들의 이름표 */
-    fun keys(): Set<String> = schedule.keys(LocalDate.now())
+    /** 알람 목록에 있는 것들의 이름표 */
+    fun keys(): Set<String> = schedule.keys(LocalDate.now(), Store.switches(this).extra)
 
     fun redraw() {
         drawnMinute = System.currentTimeMillis() / 60_000

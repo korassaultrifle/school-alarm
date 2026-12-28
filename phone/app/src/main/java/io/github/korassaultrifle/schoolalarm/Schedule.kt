@@ -8,7 +8,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.pow
 
-/** LOUD = 끌 때까지 울림, SOFT = 알림 한 번, NONE = 목록에만 보임 */
+/** LOUD = 끌 때까지 울림, SOFT = 알림 한 번, NONE = 일정으로만. 켜면 알림 한 번 */
 enum class Ring { LOUD, SOFT, NONE }
 
 data class Item(
@@ -84,10 +84,13 @@ data class AlarmEvent(
     val icon: String = "종",
 )
 
-/** 켜고 끈 상태. 통째로 꺼도 하나씩 꺼 둔 것은 그대로 기억해요. all은 시간표에 있는 알람 전부의 이름표 */
-data class Switches(val allOff: Boolean = false, val muted: Set<String> = emptySet()) {
-    /** 지금 안 울리는 알람들 */
-    fun silent(all: Set<String>): Set<String> = if (allOff) all else muted
+/**
+ * 알람을 켜고 끈 상태. 통째로 꺼도 하나씩 켜고 끈 것은 그대로 기억해요.
+ * ring이 none인 일정은 처음에 안 울리고, 켜면 extra에 들어가서 알림이 한 번 와요.
+ * 아래의 all은 알람 목록에 있는 것 전부의 이름표예요.
+ */
+data class Switches(val allOff: Boolean = false, val muted: Set<String> = emptySet(), val extra: Set<String> = emptySet()) {
+    fun on(it: Item): Boolean = !allOff && it.key !in muted && (it.ring != Ring.NONE || it.key in extra)
 
     /** 하나씩 꺼서 남은 게 없어도 꺼진 거예요 */
     fun isOff(all: Set<String>): Boolean = all.isNotEmpty() && (allOff || muted.containsAll(all))
@@ -95,15 +98,14 @@ data class Switches(val allOff: Boolean = false, val muted: Set<String> = emptyS
     /** 통째로 켜고 끄기. 하나씩 다 꺼 둔 상태에서 켜면 다 켜요 */
     fun flipAll(all: Set<String>): Switches = when {
         !isOff(all) -> copy(allOff = true)
-        muted.containsAll(all) -> Switches()
+        muted.containsAll(all) -> copy(allOff = false, muted = emptySet())
         else -> copy(allOff = false)
     }
 
     /** 하나만 켜고 끄기. 통째로 꺼 둔 동안 하나를 켜면 그것만 켜져요 */
-    fun flip(key: String, all: Set<String>): Switches {
-        val quiet = silent(all)
-        return Switches(muted = if (key in quiet) quiet - key else quiet + key)
-    }
+    fun flip(it: Item, all: Set<String>): Switches =
+        if (on(it)) copy(muted = muted + it.key)
+        else Switches(muted = (if (allOff) all else muted) - it.key, extra = if (it.ring == Ring.NONE) extra + it.key else extra)
 }
 
 const val DAWN = 0xFFF8CF9C.toInt()
@@ -158,26 +160,46 @@ class Schedule(
         return items.filter { it.fallsOn(d) && !(off && it.work) && (worksTomorrow || !it.eve) }.sortedBy { it.start }
     }
 
-    /** 켜고 끌 수 있는 알람들. 이미 끝난 일정은 빼요 */
-    fun alarms(today: LocalDate): List<Item> = items
-        .filter { it.ring != Ring.NONE && (it.on ?: it.until) >= today }
+    /** 알람 목록: 원래 울리는 것과 따로 켠 것(extra). 이미 끝난 일정은 빼요 */
+    fun alarms(today: LocalDate, extra: Set<String> = emptySet()): List<Item> = items
+        .filter { (it.ring != Ring.NONE || it.key in extra) && (it.on ?: it.until) >= today }
         .distinctBy { it.key }
         .sortedBy { it.start }
 
-    fun keys(today: LocalDate): Set<String> = alarms(today).map { it.key }.toSet()
+    fun keys(today: LocalDate, extra: Set<String> = emptySet()): Set<String> = alarms(today, extra).map { it.key }.toSet()
 
-    /** now 뒤에 울릴 것들을 가까운 순서로. muted는 꺼 둔 알람의 이름표 */
-    fun eventsAfter(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet(), limit: Int = 1, muted: Set<String> = emptySet()): List<AlarmEvent> =
+    /** 첫 화면 맨 위에 적는 말: 지금 뭐 할 시간인지, 다음은 뭔지 */
+    fun nowAndNext(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet()): Pair<String, String> {
+        val today = now.toLocalDate()
+        val minute = now.hour * 60 + now.minute
+        val items = itemsOn(today, daysOff)
+        val live = items.lastOrNull { minute >= it.start && minute < it.end } // 겹치면 나중에 시작한 것
+        val next = items.firstOrNull { it.start > minute }
+        if (next != null && next === items.first()) return "오늘은 ${hhmm(next.start)}에 시작해요" to "첫 일정은 ${isA(next.name)}"
+        val title = when {
+            live != null -> "${live.name} 시간이에요"
+            items.isEmpty() -> holiday(today)?.let(::isA) ?: "오늘은 쉬는 날이에요"
+            next == null -> "오늘 일정이 끝났어요"
+            else -> "쉬는 시간이에요"
+        }
+        if (next != null) return title to "다음은 ${hhmm(next.start)} ${next.name}"
+        val later = generateSequence(today.plusDays(1)) { it.plusDays(1) }.takeWhile { it <= lastDay }
+            .firstNotNullOfOrNull { d -> itemsOn(d, daysOff).firstOrNull()?.let { "${nearDay(d, today)}${hhmm(it.start)} ${it.name}" } }
+        return title to (later ?: "새 시간표가 필요해요")
+    }
+
+    /** now 뒤에 울릴 것들을 가까운 순서로 */
+    fun eventsAfter(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet(), limit: Int = 1, switches: Switches = Switches()): List<AlarmEvent> =
         generateSequence(now.toLocalDate()) { it.plusDays(1) }
             .takeWhile { it <= lastDay }
-            .flatMap { eventsOn(it, daysOff, muted).asSequence() }
+            .flatMap { eventsOn(it, daysOff, switches).asSequence() }
             .filter { it.at > now }
             .take(limit)
             .toList()
 
     /** 같은 시각에 시작하는 일정은 알람 하나로 합쳐요 */
-    private fun eventsOn(d: LocalDate, daysOff: Set<LocalDate>, muted: Set<String>): List<AlarmEvent> =
-        itemsOn(d, daysOff).filter { it.ring != Ring.NONE && it.key !in muted }.groupBy { it.start }.map { (minute, same) ->
+    private fun eventsOn(d: LocalDate, daysOff: Set<LocalDate>, switches: Switches): List<AlarmEvent> =
+        itemsOn(d, daysOff).filter(switches::on).groupBy { it.start }.map { (minute, same) ->
             val main = same.firstOrNull { it.ring == Ring.LOUD } ?: same.first()
             AlarmEvent(
                 at = d.atStartOfDay().plusMinutes(minute.toLong()),
@@ -256,6 +278,13 @@ class Schedule(
 fun weekday(d: LocalDate, style: TextStyle = TextStyle.FULL): String = d.dayOfWeek.getDisplayName(style, Locale.KOREAN)
 fun shortDate(d: LocalDate) = "${d.monthValue}월 ${d.dayOfMonth}일"
 fun longDate(d: LocalDate) = "${shortDate(d)} ${weekday(d)}"
+
+/** 오늘이면 비우고, "내일 ", "수요일 " */
+fun nearDay(d: LocalDate, today: LocalDate): String = when (d) {
+    today -> ""
+    today.plusDays(1) -> "내일 "
+    else -> weekday(d) + " "
+}
 
 /** "새해 첫날이에요", "설 연휴예요". 받침이 있으면 이에요 */
 fun isA(word: String): String = word + if ((word.last() - '가') % 28 != 0) "이에요" else "예요"

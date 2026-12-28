@@ -1,5 +1,6 @@
 package io.github.korassaultrifle.schoolalarm
 
+import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
@@ -9,8 +10,7 @@ import java.time.LocalDate
 class AlarmList(app: MainActivity) : Page(app) {
     private class Line(val item: Item, val row: View, val tile: ImageView, val name: TextView, val toggle: Toggle)
 
-    private val lead = app.memo("")
-    private val power = Power(app, lead)
+    private val power = Power(app)
     private val groups = app.column()
     private var built = emptyList<Item>()
     private var lines = emptyList<Line>()
@@ -19,18 +19,18 @@ class AlarmList(app: MainActivity) : Page(app) {
         body.addView(app.heading("알람"))
         body.addView(app.card().apply { addView(power.view) }, app.wide())
         body.addView(groups, app.wide())
+        body.addView(app.memo("다른 일정은 「오늘」에서 누르면 알람을 켤 수 있어요").apply { gravity = Gravity.CENTER }, app.wide(top = 24, side = 24))
     }
 
     override fun draw() {
-        val alarms = app.schedule.alarms(LocalDate.now())
-        if (alarms != built) build(alarms)
         val switches = Store.switches(app)
+        val alarms = app.schedule.alarms(LocalDate.now(), switches.extra)
+        if (alarms != built) build(alarms)
         val off = switches.isOff(app.keys())
-        val quiet = switches.silent(app.keys())
-        lead.text = if (off) "하나를 켜면 그것만 울려요" else "한 번에 켜고 꺼요"
-        power.show(off, app.getColor(R.color.text))
+        power.memo.text = if (off) "하나를 켜면 그것만 울려요" else "한 번에 켜고 꺼요"
+        power.show(off)
         for (line in lines) line.run {
-            val on = item.key !in quiet
+            val on = switches.on(item)
             toggle.show(on)
             if (on) tile.paint(item.color) else tile.paint(app.getColor(R.color.back), app.getColor(R.color.faint))
             name.setTextColor(app.getColor(if (on) R.color.text else R.color.muted))
@@ -54,7 +54,7 @@ class AlarmList(app: MainActivity) : Page(app) {
                 val memo = listOf(hhmm(one.start), one.dayText, if (one.ring == Ring.LOUD) "끌 때까지 울려요" else "").filter { it.isNotEmpty() }.joinToString(", ")
                 val row = app.row(tile, name, app.memo(memo), toggle)
                 row.pressSwitch {
-                    Alarms.switch(app, Store.switches(app).flip(one.key, app.keys()))
+                    Alarms.switch(app, Store.switches(app).flip(one, app.keys()))
                     app.redraw()
                 }
                 card.addView(row, app.wide())

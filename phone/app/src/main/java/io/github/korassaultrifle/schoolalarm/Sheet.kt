@@ -66,18 +66,14 @@ class ItemSheet(private val app: MainActivity, private val item: Item) : Sheet(a
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = app.dp(14) })
         }
         body.addView(head, app.wide())
-        if (item.ring == Ring.NONE) {
-            body.addView(app.row(null, app.name("알람 없이 시간표에만 있어요")), app.wide())
-        } else {
-            body.addView(app.row(null, app.name("이 알람"), how, toggle).apply {
-                pressSwitch {
-                    Alarms.switch(app, Store.switches(app).flip(item.key, app.keys()))
-                    app.redraw()
-                    draw()
-                }
-            }, app.wide())
-            draw()
-        }
+        body.addView(app.row(null, app.name("알람"), how, toggle).apply {
+            pressSwitch {
+                Alarms.switch(app, Store.switches(app).flip(item, app.keys()))
+                app.redraw()
+                draw()
+            }
+        }, app.wide())
+        draw()
         if (item.link.isNotEmpty()) body.addView(app.cta(if ("weight" in item.link) "체중 기록하기" else "열기", app.getColor(R.color.back), app.getColor(R.color.soft)) {
             dismiss()
             app.openLink(item.link)
@@ -86,12 +82,12 @@ class ItemSheet(private val app: MainActivity, private val item: Item) : Sheet(a
     }
 
     private fun draw() {
-        val on = item.key !in Store.switches(app).silent(app.keys())
+        val on = Store.switches(app).on(item)
         toggle.show(on)
         how.text = when {
-            !on -> "꺼 뒀어요"
+            !on -> "안 울려요"
             item.ring == Ring.LOUD -> "끌 때까지 울려요"
-            else -> "알림이 한 번 와요"
+            else -> "${hhmm(item.start)}에 한 번 알려 줘요"
         }
     }
 }

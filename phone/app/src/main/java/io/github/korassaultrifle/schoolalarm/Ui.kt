@@ -86,10 +86,10 @@ fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt(
 
 fun Context.column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-/** 글자 두세 개를 세로로 쌓아요. 폭은 저마다 글자만큼 */
-fun Context.stack(align: Int, vararg texts: TextView, gap: Int = 3) = column().apply {
+/** 두세 개를 세로로 쌓아요. 폭은 저마다 글자만큼 */
+fun Context.stack(align: Int, vararg views: View, gap: Int = 3) = column().apply {
     gravity = align
-    texts.forEachIndexed { i, one -> addView(one, params(top = if (i == 0) 0 else gap)) }
+    views.forEachIndexed { i, one -> addView(one, params(top = if (i == 0) 0 else gap)) }
 }
 
 fun Context.params(top: Int = 0, left: Int = 0, right: Int = 0, width: Int = WRAP_CONTENT) =

@@ -25,7 +25,7 @@ object Alarms {
     const val SNOOZE_MIN = 5L
 
     private const val FIRST = 100 // 알람 자리 번호 100~123
-    private const val COUNT = 24 // 사흘 치쯤 미리 걸어 둬요. 하나가 빠져도 다음 것이 울리게
+    private const val COUNT = 24 // 열흘 치쯤 미리 걸어 둬요. 하나가 빠져도 다음 것이 울리게
     private const val SNOOZE = 90
     private const val SOFT_ID = 11
     private const val BACKUP_ID = 12
@@ -39,13 +39,12 @@ object Alarms {
         val last = Store.lastRung(ctx, now) ?: now.also { Store.setRung(ctx, it) }
         val schedule = Store.load(ctx)
         val switches = Store.switches(ctx)
-        val events = if (switches.allOff) emptyList()
-            else schedule.eventsAfter(ringFrom(last, now), Store.daysOff(ctx), COUNT, switches.muted)
+        val events = schedule.eventsAfter(ringFrom(last, now), Store.daysOff(ctx), COUNT, switches)
         for (i in 0 until COUNT) {
             val ev = events.getOrNull(i)
             if (ev != null) set(ctx, FIRST + i, ev, 0) else cancel(ctx, FIRST + i)
         }
-        remind(ctx, switches.isOff(schedule.keys(now.toLocalDate())) && RingService.current == null)
+        remind(ctx, switches.isOff(schedule.keys(now.toLocalDate(), switches.extra)) && RingService.current == null)
         Log.i(TAG, "알람 ${events.size}개, 다음은 ${events.firstOrNull()}")
     }
 

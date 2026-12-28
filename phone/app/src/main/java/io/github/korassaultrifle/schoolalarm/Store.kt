@@ -76,10 +76,10 @@ object Store {
     }
 
     fun switches(ctx: Context): Switches =
-        prefs(ctx).run { Switches(getBoolean("allOff", false), getStringSet("muted", emptySet())!!.toSet()) }
+        prefs(ctx).run { Switches(getBoolean("allOff", false), getStringSet("muted", emptySet())!!.toSet(), getStringSet("extra", emptySet())!!.toSet()) }
 
     fun setSwitches(ctx: Context, s: Switches) =
-        prefs(ctx).edit().putBoolean("allOff", s.allOff).putStringSet("muted", s.muted).apply()
+        prefs(ctx).edit().putBoolean("allOff", s.allOff).putStringSet("muted", s.muted).putStringSet("extra", s.extra).apply()
 }
 
 /** 앱을 안 열어도 하루 두 번쯤 시간표를 확인하고 알람을 다시 걸어요 */
