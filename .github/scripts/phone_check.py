@@ -211,6 +211,7 @@ def ready():
     awake()
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(5)
+    calm()
 
 
 def day():
