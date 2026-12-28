@@ -197,22 +197,21 @@ class ScheduleTest {
     }
 
     @Test fun `지금 시간표가 정한 대로인지`() {
-        fun loud(d: String) = real.itemsOn(LocalDate.parse(d)).filter { it.ring == Ring.LOUD }.map { "${hhmm(it.start)} ${it.name}" }
-        fun rings(d: String) = real.itemsOn(LocalDate.parse(d)).filter { it.ring != Ring.NONE }.map { hhmm(it.start) }
         if (!real.updated.startsWith("2026-12-28")) return // 시간표를 바꾸면 이 검사는 건너뛰어요
-        val workday = listOf("07:00", "07:05", "07:30", "07:40", "18:10", "20:10", "22:20", "23:30")
+        fun all(d: String) = real.itemsOn(LocalDate.parse(d))
+        fun rings(d: String) = all(d).filter { it.ring != Ring.NONE }.onEach { assertEquals(Ring.LOUD, it.ring) }.map { "${hhmm(it.start)} ${it.name}" }
         var d = LocalDate.parse("2026-12-28")
         while (d <= real.until) {
             val s = d.toString()
-            assertEquals(s, real.worksOn(d.plusDays(1)), "22:00" in rings(s)) // 점심 싸기는 다음 날 출근할 때만
-            val rest = rings(s) - "22:00"
-            when {
-                s in listOf("2027-01-01", "2027-02-08", "2027-02-09") -> assertEquals(s, emptyList<String>(), rest)
-                d.dayOfWeek == DayOfWeek.SATURDAY -> { assertEquals(s, listOf("11:00", "14:30"), rest); assertTrue(loud(s).isEmpty()) }
-                d.dayOfWeek == DayOfWeek.SUNDAY -> { assertEquals(s, listOf("10:00", "16:00"), rest); assertEquals(listOf("10:00 기상"), loud(s)) }
-                else -> { assertEquals(s, workday, rest); assertEquals(listOf("07:00 기상", "07:30 출근 출발"), loud(s)) }
-            }
+            assertEquals(s, real.worksOn(d.plusDays(1)), all(s).any { it.name == "점심 싸기" }) // 다음 날 출근할 때만
+            // 기상과 출근만 울리고 나머지는 일정으로만
+            assertEquals(s, when {
+                real.worksOn(d) -> listOf("07:00 기상", "07:30 출근 출발")
+                d.dayOfWeek == DayOfWeek.SUNDAY -> listOf("10:00 기상")
+                else -> emptyList()
+            }, rings(s))
             d = d.plusDays(1)
         }
+        assertEquals(10, all("2026-12-30").count { it.name != "점심 싸기" })
     }
 }
