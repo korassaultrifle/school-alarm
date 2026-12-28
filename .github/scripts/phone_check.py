@@ -220,10 +220,11 @@ def day():
     down()
     shot("04_월요일_아래")
     seen += texts()
-    check("월요일 목록", all(any(x == t for t in seen) for x in ["07:00", "기상", "07:30", "출근 출발", "말씀 통독", "점심", "돌아갈 시간", "집 근력 운동", "잘 준비"]), seen)
+    check("월요일 목록", all(any(x == t for t in seen) for x in ["07:00", "기상", "07:30", "출근 출발", "말씀 통독", "점심", "아니면 13:30", "집 근력 운동", "잘 준비"]), seen)
     whens = scheduled()
     print("걸린 알람:", whens)
     check("알람이 미리 여러 개 걸림", len(whens) >= 20, len(whens))
+    check("일하는 동안에는 안 울림", not any("2026-12-28 08:00" <= w < "2026-12-28 18:00" for w in whens), whens)
     check("화면이 꺼진 뒤에도 정각에", "2026-12-28 07:00:00" in whens and "2026-12-28 07:30:00" in whens, whens)
 
     # 07:00 기상: 화면 끄고, 깊은 절전 상태에서
@@ -280,7 +281,7 @@ def day():
     wait(4)
     shot("09_낮")
     seen = texts()
-    check("지금과 다음 알람이 보임", "지금" in seen and sum(bool(re.fullmatch(r"\d+분 뒤", t)) for t in seen) == 2, seen)
+    check("지금과 다음 알람이 보임", "지금" in seen and sum(bool(re.fullmatch(r"5시간 \d+분 뒤", t)) for t in seen) == 2, seen)
     check("지난 일정은 접힘", "점심" in seen and "말씀 통독" not in seen, seen)
     check("지난 일정 펼치기", tap("지난 일정 4개 보기") and "말씀 통독" in texts())
     shot("10_낮_펼침")
