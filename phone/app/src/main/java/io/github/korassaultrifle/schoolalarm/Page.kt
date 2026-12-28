@@ -6,8 +6,7 @@ import android.widget.TextView
 
 /** 아래 탭 하나의 화면 */
 abstract class Page(protected val app: MainActivity) {
-    // 아래쪽은 떠 있는 탭에 가리지 않게 비워 둬요
-    protected val body = app.column().apply { setPadding(app.dp(12), app.dp(8), app.dp(12), app.dp(112)) }
+    protected val body = app.column()
 
     val view = ScrollView(app).apply {
         isVerticalScrollBarEnabled = false
@@ -15,6 +14,9 @@ abstract class Page(protected val app: MainActivity) {
     }
 
     protected fun dp(v: Int) = app.dp(v)
+
+    /** 아래쪽은 떠 있는 탭과 폰의 손잡이에 가리지 않게 비워 둬요 */
+    fun lift(bottom: Int) = body.setPadding(dp(12), dp(8), dp(12), bottom + dp(100))
 
     abstract fun draw()
 }

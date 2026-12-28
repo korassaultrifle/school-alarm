@@ -14,6 +14,8 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
+import android.graphics.text.LineBreakConfig
+import android.os.Build
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -26,6 +28,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import java.util.Locale
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -83,6 +86,12 @@ fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt(
 
 fun Context.column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
+/** 글자 두세 개를 세로로 쌓아요. 폭은 저마다 글자만큼 */
+fun Context.stack(align: Int, vararg texts: TextView, gap: Int = 3) = column().apply {
+    gravity = align
+    texts.forEachIndexed { i, one -> addView(one, params(top = if (i == 0) 0 else gap)) }
+}
+
 fun Context.params(top: Int = 0, left: Int = 0, right: Int = 0, width: Int = WRAP_CONTENT) =
     LinearLayout.LayoutParams(width, WRAP_CONTENT).apply { setMargins(dp(left), dp(top), dp(right), 0) }
 
@@ -100,6 +109,9 @@ fun Context.label(text: CharSequence, size: Float, color: Int = getColor(R.color
     letterSpacing = -0.01f
     includeFontPadding = false
     setLineSpacing(0f, 1.18f)
+    // 줄이 넘칠 때 "울려 / 요"처럼 낱말 가운데서 끊지 않게
+    textLocale = Locale.KOREAN
+    if (Build.VERSION.SDK_INT >= 33) lineBreakWordStyle = LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
 }
 
 /** 화면 맨 위 제목 */

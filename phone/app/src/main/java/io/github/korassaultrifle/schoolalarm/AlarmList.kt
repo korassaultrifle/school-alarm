@@ -27,7 +27,7 @@ class AlarmList(app: MainActivity) : Page(app) {
         val switches = Store.switches(app)
         val off = switches.isOff(app.keys())
         val quiet = switches.silent(app.keys())
-        lead.text = if (off) "다 꺼져 있어요. 아래에서 켜면 그 알람만 켜져요" else "끈 알람은 다시 켤 때까지 안 울려요"
+        lead.text = if (off) "하나를 켜면 그것만 울려요" else "한 번에 켜고 꺼요"
         power.show(off, app.getColor(R.color.text))
         for (line in lines) line.run {
             val on = item.key !in quiet

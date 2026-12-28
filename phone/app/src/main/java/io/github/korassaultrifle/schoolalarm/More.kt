@@ -16,7 +16,7 @@ class More(app: MainActivity) : Page(app) {
         tools.addView(app.row(app.tile(R.drawable.ic_scale, grey, ink), app.name("체중 기록"), app.memo("크롬에서 열려요"), app.chip("열기")).apply {
             pressRow { app.openLink(WEIGHT) }
         })
-        tools.addView(app.row(app.tile(R.drawable.ic_bell, grey, ink), app.name("알람 미리 울려 보기"), app.memo("10초 뒤에 울려요"), app.chip("울리기")).apply {
+        tools.addView(app.row(app.tile(R.drawable.ic_bell, grey, ink), app.name("미리 울려 보기"), app.memo("10초 뒤에 울려요"), app.chip("울리기")).apply {
             pressRow {
                 Alarms.ringLater(app, AlarmEvent(LocalDateTime.now(), "알람 시험", "이렇게 울려요"), 10)
                 Toast.makeText(app, "화면을 끄고 기다려 보세요", Toast.LENGTH_LONG).show()

@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -13,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -46,12 +48,27 @@ class MainActivity : Screen() {
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(getColor(R.color.back))
             pages.forEach { addView(it.view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
-            addView(tabs, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(16) })
+            addView(tabs, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+            fillBottom(this)
         })
         go(savedInstanceState?.getInt("tab") ?: 0)
         if (savedInstanceState == null) {
             if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) setup.askNotifications()
             openFrom(intent)
+        }
+    }
+
+    /** 목록이 폰 맨 아래 손잡이 뒤까지 이어지게 */
+    private fun fillBottom(root: View) {
+        window.setDecorFitsSystemWindows(false)
+        window.navigationBarColor = Color.TRANSPARENT
+        window.isNavigationBarContrastEnforced = false
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            root.setPadding(bars.left, bars.top, bars.right, 0)
+            pages.forEach { it.lift(bars.bottom) }
+            tabs.layoutParams = (tabs.layoutParams as FrameLayout.LayoutParams).apply { bottomMargin = bars.bottom + dp(10) }
+            WindowInsets.CONSUMED
         }
     }
 

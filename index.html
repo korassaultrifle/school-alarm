@@ -4,118 +4,143 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>하루 알리미</title>
-<meta name="theme-color" content="#fbfaf6">
+<meta name="theme-color" content="#f2f4f6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-/* 폰 앱과 같은 모양: 다음 알람까지 남은 시간, 일주일 색 띠, 그날을 일정마다 한 색으로 나눈 띠.
-   일정 색은 data/schedule.json에 있어요 */
+/* 폰 앱과 같은 모양: 회색 바탕에 흰 카드, 일정마다 아이콘, 아래에 떠 있는 탭.
+   치수와 회색, 파랑은 토스가 공개한 디자인 문서(tossmini-docs.toss.im)를 참고했어요. 일정 색은 data/schedule.json에 있어요 */
 :root {
   color-scheme: light;
-  --paper: #fbfaf6;
-  --ink: #151515;
-  --muted: #706d66;
-  --empty: #ece9e1;
-  --old: rgba(21, 21, 21, .66);
-  --good: #0f7f58;
-  --bad: #d93c14;
-  --side: 24px;
+  --back: #f2f4f6;
+  --ink: #191f28;
+  --text: #333d4b;
+  --soft: #4e5968;
+  --muted: #6b7684;
+  --faint: #8b95a1;
+  --line: #e5e8eb;
+  --blue: #3182f6;
+  --blue-text: #1b64da;
+  --good: #027648;
+  --bad: #e42939;
 }
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: var(--paper); color: var(--ink);
+  background: var(--back); color: var(--ink);
   font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  font-size: 17px; font-weight: 500; line-height: 1.45; font-variant-numeric: tabular-nums; word-break: keep-all;
+  font-size: 15px; font-weight: 500; line-height: 1.5; letter-spacing: -.01em; font-variant-numeric: tabular-nums; word-break: keep-all;
+  -webkit-tap-highlight-color: transparent;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
-main { max-width: 440px; margin: 0 auto; padding-bottom: 56px; }
-h2, p, figure { margin: 0; }
-h2 { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; }
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.muted { color: var(--muted); font-size: 15px; }
-.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+main { max-width: 440px; margin: 0 auto; padding: 8px 12px 120px; }
+h1, h2, p, figure { margin: 0; }
+h1 { padding: 20px 12px 16px; font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
+h2 { font-size: 19px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
+button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-header { padding: 28px var(--side) 0; }
-.count { min-height: 1em; margin-left: -.05em; font-variant-numeric: normal; font-size: min(60px, 16.6vw); font-weight: 600; line-height: 1; letter-spacing: -.045em; white-space: nowrap; }
-.count.long { font-size: min(52px, 13vw); }
-.until { margin-top: 8px; font-size: 22px; line-height: 1.3; }
+.card { margin-bottom: 10px; padding: 22px 20px; border-radius: 22px; background: #fff; }
+.count { font-size: 25px; font-weight: 700; line-height: 1.3; letter-spacing: -.03em; }
+.until { margin-top: 2px; font-size: 16px; color: var(--muted); }
 
-.days { display: grid; grid-template-columns: repeat(7, 1fr); column-gap: 10px; padding: 22px var(--side); }
-.days button { font-size: 14px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
-.days [aria-pressed="true"] { color: var(--ink); font-weight: 700; }
-.strip { display: block; position: relative; overflow: hidden; height: 54px; margin-bottom: 7px; background: var(--empty); }
-.strip i { position: absolute; left: 0; right: 0; }
+.plan { padding: 18px 8px 8px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 4px; margin-bottom: 12px; }
+.days button { font-size: 13px; line-height: 1.2; color: var(--muted); transition: transform .15s; }
+.days b { display: grid; place-items: center; width: 36px; height: 36px; margin: 5px auto 0; border-radius: 18px; font-size: 16px; font-weight: 600; color: var(--text); }
+.days .free b { color: var(--bad); }
+.days [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.days [aria-pressed="true"] b { background: var(--ink); color: #fff; }
 
-.band { display: flex; align-items: center; min-height: 64px; padding: 12px var(--side); font-size: 21px; line-height: 1.25; }
-.band time { flex: none; width: 78px; }
-.band .what { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 9px; font-weight: 600; }
-.band small { font-size: 15px; font-weight: 500; }
-.band .end { flex: none; margin-left: 12px; font-size: 17px; font-weight: 600; }
-.band svg { flex: none; width: 24px; height: 24px; margin-left: 12px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
-.outer { padding-bottom: 20px; }
-.inner { margin-left: var(--side); }
-.lines { display: block; width: 100%; }
-.lines i { display: block; height: 7px; }
-.fold { display: block; margin: -12px 0 0 auto; padding: 8px var(--side) 12px; font-size: 15px; color: var(--muted); }
-.none { padding: 0 var(--side); font-size: 21px; font-weight: 600; }
+.row { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 12px; }
+.tile { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; }
+.what { flex: 1; min-width: 0; }
+.what b, .when b { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--text); }
+.what small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.when { flex: none; text-align: right; }
+.when small { display: block; margin-top: 1px; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--blue-text); }
+.old b { color: var(--muted); }
+.old .tile { background: var(--back) !important; color: var(--faint) !important; }
+.fold { display: block; width: calc(100% - 24px); min-height: 44px; margin: 0 12px 8px; border-radius: 14px; background: var(--back); font-size: 14px; font-weight: 600; color: var(--soft); transition: transform .15s; }
+.none { padding: 24px 12px 28px; text-align: center; color: var(--muted); }
+.none b { display: block; font-size: 17px; font-weight: 600; color: var(--text); }
 
-section { margin-top: 56px; }
-section > h2, section > p, section > form, section > .stats, section > figure { margin-inline: var(--side); }
-.app p { margin-top: 10px; }
-.go { display: flex; align-items: center; justify-content: center; width: calc(100% - 2 * var(--side)); min-height: 76px; margin: 20px var(--side) 0; border-radius: 22px; background: var(--ink); color: var(--paper); font-size: 22px; font-weight: 600; letter-spacing: -.02em; text-decoration: none; }
-.plain { display: inline-block; margin: 18px var(--side) 0; color: var(--ink); text-underline-offset: 5px; }
+.about { margin-top: 6px; color: var(--muted); }
+.go { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; margin-top: 18px; border-radius: 16px; background: var(--blue); color: #fff; font-size: 17px; font-weight: 600; text-decoration: none; transition: transform .15s; }
+.weak { margin-top: 8px; background: var(--back); color: var(--soft); }
+.days button:active { transform: scale(.92); }
+.fold:active, .go:active { transform: scale(.98); }
 
-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
-form label { font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
-form input { font: inherit; font-size: 26px; font-weight: 600; color: var(--ink); background: var(--empty); border: 0; border-radius: 14px; padding: 14px 12px; width: 100%; min-width: 0; appearance: textfield; }
+form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+form label { font-size: 14px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+form input { font: inherit; font-size: 22px; font-weight: 700; color: var(--ink); background: var(--back); border: 0; border-radius: 14px; padding: 12px; width: 100%; min-width: 0; appearance: textfield; }
 form input::-webkit-inner-spin-button { display: none; }
-form input:focus { outline: 3px solid var(--ink); outline-offset: 0; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 28px; }
-.stats b { display: block; font-variant-numeric: normal; font-size: 26px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
+form input:focus { outline: 2px solid var(--blue); outline-offset: 0; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stats b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.03em; line-height: 1.3; }
+.stats span { font-size: 14px; color: var(--muted); }
 .stats .good { color: var(--good); } .stats .bad { color: var(--bad); }
-figure { margin-top: 28px; }
+figure { margin-top: 24px; }
+figcaption { font-weight: 600; color: var(--text); }
 figure svg { width: 100%; height: auto; display: block; margin-top: 6px; }
 figure text { fill: var(--muted); font-size: 11px; }
-#note { margin-top: 18px; }
+#note { color: var(--muted); }
+.stats:not(:empty) ~ #note { margin-top: 18px; }
+
+nav { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; padding: 0 10px; border-radius: 30px; background: #fff; box-shadow: 0 8px 28px rgba(0, 19, 43, .14), 0 1px 3px rgba(0, 19, 43, .06); }
+nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 74px; height: 60px; font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--faint); text-decoration: none; transition: transform .15s; }
+nav a:active { transform: scale(.92); }
+nav a[aria-current] { color: var(--ink); }
+nav svg.i { width: 24px; height: 24px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <p class="count" id="count"></p>
-    <p class="until" id="until">시간표를 불러오는 중이에요.</p>
-  </header>
+  <div id="today">
+    <h1 id="date">오늘</h1>
+    <section class="card">
+      <p class="count" id="count">불러오는 중이에요</p>
+      <p class="until" id="until"></p>
+    </section>
+    <section class="card plan">
+      <div class="days" id="days"></div>
+      <div id="list"></div>
+    </section>
+    <section class="card">
+      <h2>폰에서 알람으로 울리기</h2>
+      <p class="about">내려받은 파일을 눌러 설치하고, 앱을 한 번 열어 알림을 허용해 주세요. 시간표가 바뀌면 앱이 알아서 받아 가요.</p>
+      <a class="go" href="https://github.com/korassaultrifle/school-alarm/releases/download/phone-latest/school-alarm-phone.apk">알람 앱 내려받기</a>
+      <a class="go weak" href="timetable.ics" download="timetable.ics">캘린더 파일 받기</a>
+    </section>
+  </div>
 
-  <div class="days" id="days"></div>
-  <h1 class="hide" id="day"></h1>
-  <div id="list"></div>
-
-  <section class="app">
-    <h2>폰에서 알람으로 울리기</h2>
-    <p>내려받은 파일을 눌러 설치하고, 앱을 한 번 열어 알림을 허용해 주세요. 시간표가 바뀌면 앱이 알아서 받아 가요.</p>
-    <a class="go" href="https://github.com/korassaultrifle/school-alarm/releases/download/phone-latest/school-alarm-phone.apk">알람 앱 내려받기</a>
-    <a class="plain" href="timetable.ics" download="timetable.ics">앱 대신 캘린더 파일 받기</a>
-  </section>
-
-  <section id="weight">
-    <h2>체중 기록</h2>
-    <form id="form">
-      <label>체중 kg<input id="kg" type="number" inputmode="decimal" step="0.1" min="30" max="200" required></label>
-      <label>체지방 %<input id="fat" type="number" inputmode="decimal" step="0.1" min="3" max="60"></label>
-      <label>골격근 kg<input id="muscle" type="number" inputmode="decimal" step="0.1" min="10" max="80"></label>
-    </form>
-    <button type="submit" form="form" class="go" id="save">오늘 기록하기</button>
-    <div class="stats" id="stats"></div>
-    <figure id="kgBox"><figcaption>체중</figcaption><svg id="kgChart" viewBox="0 0 320 140" role="img" aria-label="체중 변화 그래프"></svg></figure>
-    <figure id="fatBox"><figcaption>체지방률</figcaption><svg id="fatChart" viewBox="0 0 320 140" role="img" aria-label="체지방률 변화 그래프"></svg></figure>
-    <p class="muted" id="note"></p>
-  </section>
+  <div id="body" hidden>
+    <h1>체중</h1>
+    <section class="card">
+      <form id="form">
+        <label>체중 kg<input id="kg" type="number" inputmode="decimal" step="0.1" min="30" max="200" required></label>
+        <label>체지방 %<input id="fat" type="number" inputmode="decimal" step="0.1" min="3" max="60"></label>
+        <label>골격근 kg<input id="muscle" type="number" inputmode="decimal" step="0.1" min="10" max="80"></label>
+      </form>
+      <button type="submit" form="form" class="go" id="save">오늘 기록하기</button>
+    </section>
+    <section class="card">
+      <div class="stats" id="stats"></div>
+      <figure id="kgBox"><figcaption>체중</figcaption><svg id="kgChart" viewBox="0 0 320 140" role="img" aria-label="체중 변화 그래프"></svg></figure>
+      <figure id="fatBox"><figcaption>체지방률</figcaption><svg id="fatChart" viewBox="0 0 320 140" role="img" aria-label="체지방률 변화 그래프"></svg></figure>
+      <p id="note"></p>
+    </section>
+  </div>
 </main>
+<nav>
+  <a href="#today" id="tabToday"></a>
+  <a href="#weight" id="tabBody"></a>
+</nav>
 
 <script>
 const KO = "일월화수목금토";
@@ -162,69 +187,54 @@ function remaining(left) {
 }
 
 const colorOf = it => (S.colors || {})[it.color] || "#dbe8f0";
-/** 띠 위의 글자색: 흰 글자가 잘 읽히면 흰색, 아니면 검정 */
+/** 색 위의 아이콘 색: 흰색이 잘 보이면 흰색, 아니면 검정 */
 function inkOn(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
-  return 1.05 / (.2126 * r + .7152 * g + .0722 * b + .05) >= 4.5 ? "#ffffff" : "#151515";
+  return 1.05 / (.2126 * r + .7152 * g + .0722 * b + .05) >= 4.5 ? "#ffffff" : "#191f28";
 }
+/** "새해 첫날이에요", "설 연휴예요". 받침이 있으면 이에요 */
+const isA = word => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 ? "이에요" : "예요");
 
-/** 지난 일정은 바탕만 종이색과 반씩 섞어 옅게 하고, 글자는 읽히게 */
-const pale = hex => "#" + [1, 3, 5].map((i, n) => Math.round((parseInt(hex.slice(i, i + 2), 16) + [251, 250, 246][n]) / 2).toString(16).padStart(2, "0")).join("");
+// Tabler Icons (MIT). 폰 앱의 ic_*.xml과 같은 그림이에요
+const ICONS = {
+  해: "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7",
+  체중계: "M3 7a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4zM12 7c1.956 0 3.724 .802 5 2.095l-2.956 2.904a3 3 0 0 0 -2.038 -.799a3 3 0 0 0 -2.038 .798l-2.956 -2.903a6.979 6.979 0 0 1 5 -2.095z",
+  걷기: "M12 4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M7 21l3 -4M16 21l-2 -4l-3 -3l1 -6M6 12l2 -3l4 -1l3 3l3 1",
+  책: "M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6v13M12 6v13M21 6v13",
+  가방: "M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2zM8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2",
+  그릇: "M4 11h16a1 1 0 0 1 1 1v.5c0 1.5 -2.517 5.573 -4 6.5v1a1 1 0 0 1 -1 1h-8a1 1 0 0 1 -1 -1v-1c-1.687 -1.054 -4 -5 -4 -6.5v-.5a1 1 0 0 1 1 -1zM12 4a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2M16 4a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2M8 4a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2",
+  히라가나: "M4 5h7M7 4c0 4.846 0 7 .5 8M10 8.5c0 2.286 -2 4.5 -3.5 4.5s-2.5 -1.135 -2.5 -2c0 -2 1 -3 3 -3s5 .57 5 2.857c0 1.524 -.667 2.571 -2 3.143M12 20l4 -9l4 9M19.1 18h-6.2",
+  역기: "M2 12h1M6 8h-2a1 1 0 0 0 -1 1v6a1 1 0 0 0 1 1h2M6 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1zM9 12h6M15 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1zM18 8h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2M22 12h-1",
+  연필: "M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4M13.5 6.5l4 4",
+  그래프: "M4 19h16M4 15l4 -6l4 2l4 -5l4 4",
+  달걀: "M19 14.083c0 4.154 -2.966 6.74 -7 6.917c-4.2 0 -7 -2.763 -7 -6.917c0 -5.538 3.5 -11.09 7 -11.083c3.5 .007 7 5.545 7 11.083z",
+  공책: "M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-11a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1m3 0v16M13 8h2M13 12h2",
+  달: "M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z",
+  알파벳: "M6 10h2a2 2 0 0 1 2 2v5h-3a2 2 0 1 1 0 -4h3M14 7v10M14 12a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2z",
+  자전거: "M2 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M16 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M12 19v-4l-3 -3l5 -4l2 3h3M16 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+  교회: "M3 21h18M10 21v-4a2 2 0 0 1 4 0v4M10 5h4M12 3v5M6 21v-7m-2 2l8 -8l8 8m-2 -2v7",
+  달리기: "M12 4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M4 17l5 1l.75 -1.5M15 21v-4l-4 -3l1 -6M7 12v-3l5 -1l3 3l3 1",
+  달력: "M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2zM16 3v4M8 3v4M4 11h16M11 15h1M12 15v3",
+  시계: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7.5v4.5l-3.4 1.4",
+};
+const icon = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ICONS.시계}"/></svg>`;
 
-/** 겹치는 일정은 먼저 시작한 일정 안에 넣어요 (알바 안의 점심) */
-function nest(items) {
-  const out = [];
-  for (const it of items) {
-    const last = out[out.length - 1];
-    if (last && mins(last.it.end) > mins(it.start)) last.inner.push(it); else out.push({ it, inner: [] });
-  }
-  return out;
-}
+/** 이름 아래에 작게 적는 말 */
+const memoOf = it => it.note || (it.ring === "none" ? `${it.end}까지` : it.ring === "loud" ? "끌 때까지 울려요" : "");
 
-/** 하루를 작게 줄인 띠. 5분짜리도 색이 보이게 조금 두껍게 하고, 가려지지 않게 아래로 밀어요 */
-function stripHtml(items) {
-  const from = Math.min(...S.items.map(it => mins(it.start))), to = Math.max(...S.items.map(it => mins(it.end)));
-  const at = t => (mins(t) - from) / (to - from) * 100, THIN = 2.6;
-  let below = 0;
-  return nest(items).flatMap(g => [g.it, ...g.inner].map((it, inner) => {
-    const top = Math.min(100 - THIN, inner ? at(it.start) : Math.max(at(it.start), below));
-    const height = Math.max(THIN, at(it.end) - top);
-    if (!inner) below = top + height;
-    return `<i style="top:${top.toFixed(2)}%;height:${height.toFixed(2)}%;background:${colorOf(it)}"></i>`;
-  })).join("");
-}
-
-const BELL = '<svg viewBox="0 0 24 24" role="img" aria-label="끌 때까지 울리는 알람"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15ZM10 21h4M12 3v2"/></svg>';
-
-function bandsHtml(items, nowM, next) {
-  const past = it => nowM >= mins(it.end);
-  const look = it => past(it) ? `background:${pale(colorOf(it))};color:var(--old)` : `background:${colorOf(it)};color:${inkOn(colorOf(it))}`;
-  const live = items.filter(it => nowM >= mins(it.start) && !past(it)).pop(); // 겹치면 나중에 시작한 것
-  const band = it => {
-    const note = it.note || (it.ring === "none" ? `${it.end}까지` : "");
-    const end = it === live ? '<span class="end">지금</span>'
-      : next && it.start === next.it.start && it.ring !== "none" ? `<span class="end">${remaining(next.left)}</span>`
-      : it.ring === "loud" ? BELL : "";
-    return `<div class="band" style="${look(it)}">
-      <time>${it.start}</time><span class="what">${esc(it.name)}${note ? `<small>${esc(note)}</small>` : ""}</span>${end}</div>`;
+function rowsHtml(items, nowM, next) {
+  const past = items.filter(it => nowM >= mins(it.end));
+  const live = items.filter(it => nowM >= mins(it.start) && nowM < mins(it.end)).pop(); // 겹치면 나중에 시작한 것
+  const row = it => {
+    const memo = memoOf(it), color = colorOf(it);
+    const state = it === live ? "지금" : next && it.start === next.it.start && it.ring !== "none" ? remaining(next.left) : "";
+    return `<div class="row${past.includes(it) ? " old" : ""}">
+      <span class="tile" style="background:${color};color:${inkOn(color)}">${icon(it.icon)}</span>
+      <span class="what"><b>${esc(it.name)}</b>${memo ? `<small>${esc(memo)}</small>` : ""}</span>
+      <span class="when"><b>${it.start}</b>${state ? `<small>${state}</small>` : ""}</span></div>`;
   };
-  const draw = groups => {
-    let html = "", old = [];
-    const flush = () => {
-      if (old.length) html += `<button type="button" class="lines" data-open="1" aria-label="지난 일정 ${old.length}개 보기">${old.map(it => `<i style="background:${colorOf(it)}"></i>`).join("")}</button>`;
-      old = [];
-    };
-    for (const { it, inner } of groups.flatMap(g => past(g.it) && !open ? [g.it, ...g.inner].map(it => ({ it, inner: [] })) : [g])) {
-      if (past(it) && !open) { old.push(it); continue; }
-      flush();
-      html += inner.length
-        ? `<div class="outer" style="${look(it)}">${band(it)}<div class="inner">${draw(inner.map(it => ({ it, inner: [] })))}</div></div>`
-        : band(it);
-    }
-    flush();
-    return html;
-  };
-  return (open && items.some(past) ? '<button type="button" class="fold" data-open="">지난 일정 접기</button>' : "") + draw(nest(items));
+  return (past.length ? `<button type="button" class="fold">${open ? "지난 일정 접기" : `지난 일정 ${past.length}개 보기`}</button>` : "")
+    + (open ? items : items.filter(it => !past.includes(it))).map(row).join("");
 }
 
 function drawSchedule() {
@@ -232,22 +242,23 @@ function drawSchedule() {
   const now = new Date(), today = iso(now), nowM = now.getHours() * 60 + now.getMinutes();
 
   const next = nextAlarm(now);
-  $("count").textContent = next ? remaining(next.left) : "없음";
-  $("count").classList.toggle("long", $("count").textContent.length > 6);
   const word = !next || next.ahead === 0 ? "" : next.ahead === 1 ? "내일 " : KO[addDays(now, next.ahead).getDay()] + "요일 ";
-  $("until").textContent = next ? `${word}${next.it.start} ${next.it.name}` : "남은 알람이 없어요. 새 시간표가 필요해요.";
+  $("date").textContent = longDate(now);
+  $("count").textContent = next ? `${remaining(next.left)}에 울려요` : "남은 알람이 없어요";
+  $("until").textContent = next ? `${word}${next.it.start} ${next.it.name}` : "새 시간표가 필요해요";
 
   if (picked && picked < today) picked = null;
   const day = picked || today;
   $("days").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
-    const d = addDays(now, i);
-    return `<button type="button" data-day="${iso(d)}" aria-pressed="${iso(d) === day}" aria-label="${longDate(d)}"><span class="strip">${stripHtml(itemsOn(d))}</span>${KO[d.getDay()]} ${d.getDate()}</button>`;
+    const d = addDays(now, i), id = iso(d);
+    return `<button type="button" data-day="${id}" class="${id in (S.holidays || {}) ? "free" : ""}" aria-pressed="${id === day}" aria-label="${longDate(d)}">${KO[d.getDay()]}<b>${d.getDate()}</b></button>`;
   }).join("");
 
-  $("day").textContent = `${longDate(toDate(day))} 일정`;
   const items = itemsOn(toDate(day)), holiday = (S.holidays || {})[day], isToday = day === today;
-  $("list").innerHTML = (holiday ? `<p class="none"${items.length ? ' style="padding-bottom:20px"' : ""}>${esc(holiday)}, 알바 쉬는 날이에요.</p>` : items.length ? "" : '<p class="none">이날은 알람이 없어요.</p>')
-    + bandsHtml(items, isToday ? nowM : -1, isToday && next && next.ahead === 0 ? next : null);
+  const note = (title, text) => `<p class="none"><b>${esc(title)}</b>${text}</p>`;
+  $("list").innerHTML = (holiday ? note(isA(holiday), "알바 쉬는 날이에요") : items.length ? "" : note("알람이 없는 날이에요", "푹 쉬어요"))
+    + (items.length && isToday && !open && items.every(it => nowM >= mins(it.end)) ? note("오늘 일정이 끝났어요", "푹 쉬어요") : "")
+    + rowsHtml(items, isToday ? nowM : -1, next && iso(addDays(now, next.ahead)) === day ? next : null);
 }
 
 $("days").addEventListener("click", e => {
@@ -255,9 +266,22 @@ $("days").addEventListener("click", e => {
   if (b) { picked = b.dataset.day; open = false; drawSchedule(); }
 });
 $("list").addEventListener("click", e => {
-  const b = e.target.closest("[data-open]");
-  if (b) { open = !!b.dataset.open; drawSchedule(); }
+  if (e.target.closest(".fold")) { open = !open; drawSchedule(); }
 });
+
+// ── 아래 탭. 폰 앱의 「체중 기록」은 #weight로 열려요
+$("tabToday").innerHTML = icon("달력") + "오늘";
+$("tabBody").innerHTML = icon("체중계") + "체중";
+function showTab() {
+  const weight = location.hash === "#weight";
+  $("today").hidden = weight;
+  $("body").hidden = !weight;
+  $("tabToday").ariaCurrent = weight ? null : "page";
+  $("tabBody").ariaCurrent = weight ? "page" : null;
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", showTab);
+showTab();
 
 // ── 체중 기록 (이 폰 브라우저에만 저장). 맨 처음 기록과 견줘요
 const DAY = 864e5;
@@ -287,11 +311,11 @@ function chart(name, w, key, unit) {
   const x = d => X0 + (X1 - X0) * (toDate(d) - toDate(first)) / (toDate(last) - toDate(first));
   const y = v => Y0 + (Y1 - Y0) * (hi - v) / (hi - lo);
   const md = s => `${Number(s.slice(5, 7))}/${Number(s.slice(8))}`;
-  $(name + "Chart").innerHTML = [hi, Math.round((hi + lo) / 2), lo].map(t => `<line x1="${X0}" x2="${X1}" y1="${y(t)}" y2="${y(t)}" stroke="var(--empty)"/><text x="0" y="${y(t) + 4}">${t}${unit}</text>`).join("")
+  $(name + "Chart").innerHTML = [hi, Math.round((hi + lo) / 2), lo].map(t => `<line x1="${X0}" x2="${X1}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="0" y="${y(t) + 4}">${t}${unit}</text>`).join("")
     + `<text x="${X0}" y="136">${md(first)}</text><text x="${X1}" y="136" text-anchor="end">${md(last)}</text>`
-    + days.map(d => `<circle cx="${x(d).toFixed(1)}" cy="${y(w[d][key]).toFixed(1)}" r="2.5" fill="var(--muted)" opacity=".6"/>`).join("")
-    + `<polyline points="${days.map(d => `${x(d).toFixed(1)},${y(avg7(w, d, key)).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--good)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`
-    + `<circle cx="${x(end).toFixed(1)}" cy="${y(avg7(w, end, key)).toFixed(1)}" r="4.5" fill="var(--good)"/>`;
+    + days.map(d => `<circle cx="${x(d).toFixed(1)}" cy="${y(w[d][key]).toFixed(1)}" r="2.5" fill="var(--faint)" opacity=".6"/>`).join("")
+    + `<polyline points="${days.map(d => `${x(d).toFixed(1)},${y(avg7(w, d, key)).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`
+    + `<circle cx="${x(end).toFixed(1)}" cy="${y(avg7(w, end, key)).toFixed(1)}" r="4.5" fill="var(--blue)"/>`;
 }
 
 function drawWeight() {
@@ -306,7 +330,7 @@ function drawWeight() {
     const v = key === "kg" ? avg7(w, ds[ds.length - 1], key) : w[ds[ds.length - 1]][key];
     gap[key] = ds.length > 1 ? v - w[ds[0]][key] : null;
     const cls = gap[key] == null || !good ? "" : good(gap[key]) ? "good" : "bad";
-    return `<div><b class="${cls}">${v.toFixed(1)}${unit}</b><span class="muted">${name}${gap[key] == null ? "" : " " + sign(gap[key])}</span></div>`;
+    return `<div><b class="${cls}">${v.toFixed(1)}${unit}</b><span>${name}${gap[key] == null ? "" : " " + sign(gap[key])}</span></div>`;
   };
   $("stats").innerHTML = cell("체중", "kg", "kg") + cell("체지방", "fat", "%", d => d <= 0) + cell("골격근", "muscle", "kg", d => d >= -.5);
 
@@ -317,7 +341,7 @@ function drawWeight() {
       ? `근육이 ${(-gap.muscle).toFixed(1)}kg 줄었어요. 단백질을 더 먹고 근력 운동을 거르지 마세요.`
       : kgDays.length < 2
         ? "이틀 넘게 기록하면 그래프가 보여요."
-        : `${shortDate(toDate(kgDays[0]))}보다 ${Math.abs(gap.kg).toFixed(1)}kg ${gap.kg <= 0 ? "줄었어요" : "늘었어요"}. 하루 숫자는 물 때문에 흔들리니 초록 선(7일 평균)을 보세요.`;
+        : `${shortDate(toDate(kgDays[0]))}보다 ${Math.abs(gap.kg).toFixed(1)}kg ${gap.kg <= 0 ? "줄었어요" : "늘었어요"}. 하루 숫자는 물 때문에 흔들리니 파란 선(7일 평균)을 보세요.`;
 
   chart("kg", w, "kg", "");
   chart("fat", w, "fat", "%");
@@ -345,13 +369,16 @@ async function loadSchedule() {
     if (!res.ok) throw new Error(res.status);
     S = await res.json();
   } catch {
-    if (!S) $("until").textContent = "시간표를 불러오지 못했어요. 인터넷을 확인하고 다시 열어 주세요.";
+    if (!S) {
+      $("count").textContent = "시간표를 못 불러왔어요";
+      $("until").textContent = "인터넷을 확인하고 다시 열어 주세요";
+    }
   }
   drawSchedule();
 }
 
 drawWeight();
-loadSchedule().then(() => { if (location.hash === "#weight") $("weight").scrollIntoView(); });
+loadSchedule();
 let minute = new Date().getMinutes();
 setInterval(() => { const m = new Date().getMinutes(); if (m !== minute) { minute = m; drawSchedule(); } }, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadSchedule(); });

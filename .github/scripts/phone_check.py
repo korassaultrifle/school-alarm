@@ -167,6 +167,16 @@ def down():
     time.sleep(2)
 
 
+def cut():
+    """잘려 보이는 시각. 오른쪽 칸이 좁아져서 12:30이 12로 보인 적이 있어요"""
+    wide = {}
+    for n in ui().iter("node"):
+        if re.fullmatch(r"\d\d:\d\d", n.get("text") or ""):
+            x1, _, x2, _ = map(int, re.findall(r"\d+", n.get("bounds")))
+            wide[n.get("text")] = x2 - x1
+    return {t: w for t, w in wide.items() if w < max(wide.values()) - 4}
+
+
 def back():
     sh("input keyevent KEYCODE_BACK")
     time.sleep(2)
@@ -300,6 +310,7 @@ def day():
     shot("09_낮")
     seen = texts()
     check("지금과 다음 알람이 보임", "지금" in seen and all(any(re.fullmatch(r"5시간 \d+분 뒤" + end, t) for t in seen) for end in ("", "에 울려요")), seen)
+    check("시각이 다 보임", not cut(), cut())
     check("지난 일정은 접힘", "점심" in seen and "말씀 통독" not in seen, seen)
     check("지난 일정 펼치기", tap("지난 일정 4개 보기") and "말씀 통독" in texts())
     shot("10_낮_펼침")
@@ -409,6 +420,7 @@ def galaxy():
         wait(5)
         calm()
         shot(f"22_갤럭시_{name}_낮")
+        check(f"시각이 다 보임 ({name})", not cut(), cut())
         down()
         shot(f"23_갤럭시_{name}_낮_아래")
         sh(f"am force-stop {PKG}")
@@ -447,6 +459,7 @@ def switch():
     shot("43_첫화면_하나꺼짐")
     seen = texts()
     check("첫 화면에 꺼짐 표시", seen.count("꺼짐") == 1, seen)
+    check("꺼진 줄의 시각도 다 보임", not cut(), cut())
     check("일정을 누르면 창이 열림", tap("출근 출발") and "이 알람" in texts(), texts())
     shot("43_일정창")
     check("창에서 끄기", tap("이 알람") and not at("07:30") and "꺼 뒀어요" in texts(), scheduled()[:4])

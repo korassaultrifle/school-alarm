@@ -87,7 +87,7 @@ class Today(app: MainActivity) : Page(app) {
 
         rest.visibility = if (app.schedule.worksOn(day)) View.VISIBLE else View.GONE
         restName.text = if (day == today) "오늘은 알바 쉬기" else "${day.dayOfMonth}일은 알바 쉬기"
-        restMemo.text = if (day in daysOff) "알바하는 날 알람이 안 울려요" else "켜면 알바하는 날 알람이 안 울려요"
+        restMemo.text = if (day in daysOff) "기상, 출근 알람도 쉬어요" else "켜면 기상, 출근 알람도 쉬어요"
         restToggle.show(day in daysOff)
     }
 
@@ -146,7 +146,7 @@ class Today(app: MainActivity) : Page(app) {
                 contentDescription = longDate(d)
                 press(0.92f) { day = d; showPast = false; draw() }
             }
-            cell.addView(app.fixed(weekday(d, TextStyle.SHORT), 13f, app.getColor(if (on) R.color.ink else R.color.muted), if (on) 600 else 500))
+            cell.addView(app.fixed(weekday(d, TextStyle.SHORT), 13f, app.getColor(if (on) R.color.ink else R.color.muted), if (on) 600 else 500), app.params())
             val number = app.fixed("${d.dayOfMonth}", 16f, if (on) WHITE else app.getColor(if (free) R.color.red else R.color.text), 600)
             number.gravity = Gravity.CENTER
             if (on) number.background = app.rounded(INK, 18)
@@ -174,6 +174,8 @@ class Today(app: MainActivity) : Page(app) {
             press(0.98f) { showPast = !showPast; draw() }
         }, app.wide(side = 12).apply { bottomMargin = dp(8) })
 
+        if (items.isNotEmpty() && items.size == past.size && !showPast) note("오늘 일정이 끝났어요", "푹 쉬어요")
+
         for (one in if (showPast) items else items - past.toSet()) {
             val silent = one.ring != Ring.NONE && one.key in muted
             val rings = event != null && one.ring != Ring.NONE && event.at == day.atStartOfDay().plusMinutes(one.start.toLong())
@@ -188,21 +190,16 @@ class Today(app: MainActivity) : Page(app) {
             val ink = app.getColor(if (dim) R.color.muted else R.color.text)
             val icon = Icons.of(one.icon)
             val tile = if (dim) app.tile(icon, app.getColor(R.color.back), app.getColor(R.color.faint)) else app.tile(icon, one.color)
-            val time = app.column().apply {
-                gravity = Gravity.END
-                addView(app.name(hhmm(one.start)).apply { setTextColor(ink) })
-                if (state.isNotEmpty()) addView(app.label(state, 13f, app.getColor(if (silent) R.color.muted else R.color.blueText), 600), app.params(top = 3))
-            }
-            val row = app.row(tile, app.name(one.name).apply { setTextColor(ink) }, one.memo.ifEmpty { null }?.let(app::memo), time)
+            val time = app.name(hhmm(one.start)).apply { setTextColor(ink) }
+            val end = if (state.isEmpty()) time
+                else app.stack(Gravity.END, time, app.label(state, 13f, app.getColor(if (silent) R.color.muted else R.color.blueText), 600))
+            val row = app.row(tile, app.name(one.name).apply { setTextColor(ink) }, one.memo.ifEmpty { null }?.let(app::memo), end)
             row.pressRow { app.openItem(one) }
             list.addView(row, app.wide())
         }
     }
 
-    private fun note(title: String, text: String) = list.addView(app.column().apply {
-        gravity = Gravity.CENTER_HORIZONTAL
+    private fun note(title: String, text: String) = list.addView(app.stack(Gravity.CENTER_HORIZONTAL, app.name(title), app.memo(text), gap = 5).apply {
         setPadding(dp(12), dp(24), dp(12), dp(28))
-        addView(app.name(title))
-        addView(app.memo(text), app.params(top = 5))
     }, app.wide())
 }
