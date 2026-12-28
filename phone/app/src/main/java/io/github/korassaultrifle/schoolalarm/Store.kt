@@ -75,11 +75,11 @@ object Store {
         prefs(ctx).edit().putStringSet("off", if (off) kept + d.toString() else kept).apply()
     }
 
-    /** 꺼 둔 알람의 이름표 */
-    fun muted(ctx: Context): Set<String> = prefs(ctx).getStringSet("muted", emptySet())!!.toSet()
+    fun switches(ctx: Context): Switches =
+        prefs(ctx).run { Switches(getBoolean("allOff", false), getStringSet("muted", emptySet())!!.toSet()) }
 
-    fun setMuted(ctx: Context, keys: Set<String>, off: Boolean) =
-        prefs(ctx).edit().putStringSet("muted", if (off) muted(ctx) + keys else muted(ctx) - keys).apply()
+    fun setSwitches(ctx: Context, s: Switches) =
+        prefs(ctx).edit().putBoolean("allOff", s.allOff).putStringSet("muted", s.muted).apply()
 }
 
 /** 앱을 안 열어도 하루 두 번쯤 시간표를 확인하고 알람을 다시 걸어요 */

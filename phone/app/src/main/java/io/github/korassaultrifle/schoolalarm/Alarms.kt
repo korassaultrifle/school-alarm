@@ -21,6 +21,7 @@ object Alarms {
     const val RINGING = "ringing"
     private const val SOFT = "soft"
     private const val BACKUP = "backup"
+    private const val QUIET = "quiet"
     const val SNOOZE_MIN = 5L
 
     private const val FIRST = 100 // 알람 자리 번호 100~123
@@ -28,6 +29,7 @@ object Alarms {
     private const val SNOOZE = 90
     private const val SOFT_ID = 11
     private const val BACKUP_ID = 12
+    private const val QUIET_ID = 13
 
     fun canExact(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
@@ -35,12 +37,24 @@ object Alarms {
     fun reschedule(ctx: Context) {
         val now = LocalDateTime.now()
         val last = Store.lastRung(ctx, now) ?: now.also { Store.setRung(ctx, it) }
-        val events = Store.load(ctx).eventsAfter(ringFrom(last, now), Store.daysOff(ctx), COUNT, Store.muted(ctx))
+        val schedule = Store.load(ctx)
+        val switches = Store.switches(ctx)
+        val events = if (switches.allOff) emptyList()
+            else schedule.eventsAfter(ringFrom(last, now), Store.daysOff(ctx), COUNT, switches.muted)
         for (i in 0 until COUNT) {
             val ev = events.getOrNull(i)
             if (ev != null) set(ctx, FIRST + i, ev, 0) else cancel(ctx, FIRST + i)
         }
+        remind(ctx, switches.isOff(schedule.keys(now.toLocalDate())) && RingService.current == null)
         Log.i(TAG, "알람 ${events.size}개, 다음은 ${events.firstOrNull()}")
+    }
+
+    /** 켜고 끈 걸 저장하고 알람을 다시 걸어요 */
+    fun switch(ctx: Context, to: Switches) {
+        Store.setSwitches(ctx, to)
+        Store.setRung(ctx, LocalDateTime.now()) // 꺼 둔 동안 지나간 알람이 켜자마자 울리지 않게
+        if (to.allOff) cancelLater(ctx)
+        reschedule(ctx)
     }
 
     private fun set(ctx: Context, code: Int, ev: AlarmEvent, round: Int) {
@@ -114,8 +128,28 @@ object Alarms {
             .build())
     }
 
-    /** 앞선 일정 알림을 치워요. 남아 있으면 안드로이드 16이 울리는 알림과 묶어서 끄는 버튼을 가려요 */
-    fun clearSoft(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(SOFT_ID)
+    /** 다 꺼 둔 동안 소리 없이 떠 있어요. 다시 켜는 걸 잊고 잠들지 않게 */
+    private fun remind(ctx: Context, off: Boolean) {
+        if (!off) return NotificationManagerCompat.from(ctx).cancel(QUIET_ID)
+        ctx.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel(QUIET, "알람을 꺼 뒀을 때", NotificationManager.IMPORTANCE_LOW))
+        post(ctx, QUIET_ID, NotificationCompat.Builder(ctx, QUIET)
+            .setSmallIcon(R.drawable.ic_alarm)
+            .setColor(ctx.getColor(R.color.accent))
+            .setContentTitle("알람이 꺼져 있어요")
+            .setContentText("켤 때까지 아무것도 안 울려요")
+            .setContentIntent(openApp(ctx))
+            .setOngoing(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .build())
+    }
+
+    /** 다른 알림을 치워요. 남아 있으면 안드로이드 16이 울리는 알림과 묶어서 끄는 버튼을 가려요 */
+    fun clearOthers(ctx: Context) = NotificationManagerCompat.from(ctx).run {
+        cancel(SOFT_ID)
+        cancel(QUIET_ID)
+    }
 
     /** RingService를 못 띄웠을 때: 알림 자체가 알람 소리로 계속 울려요 */
     fun backup(ctx: Context, ev: AlarmEvent) {

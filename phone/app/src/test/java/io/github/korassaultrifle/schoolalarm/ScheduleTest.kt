@@ -115,6 +115,23 @@ class ScheduleTest {
         assertTrue(real.eventsAfter(from.atStartOfDay(), limit = 100_000, muted = all.map { it.key }.toSet()).isEmpty())
     }
 
+    @Test fun `통째로 끄고 켜기`() {
+        val all = setOf("가", "나", "다")
+        val one = Switches(muted = setOf("나"))
+        assertTrue(!one.isOff(all))
+        val off = one.flipAll(all)
+        assertTrue(off.isOff(all))
+        assertEquals(all, off.silent(all))
+        assertEquals(one, off.flipAll(all)) // 다시 켜도 하나씩 꺼 둔 것은 그대로
+        val only = off.flip("가", all) // 다 꺼 둔 동안 하나를 켜면 그것만 켜져요
+        assertEquals(setOf("나", "다"), only.silent(all))
+        assertTrue(!only.isOff(all))
+        val none = all.fold(Switches()) { s, key -> s.flip(key, all) } // 하나씩 다 꺼도 꺼진 거예요
+        assertTrue(none.isOff(all))
+        assertEquals(Switches(), none.flipAll(all))
+        assertTrue(!Switches(allOff = true).isOff(emptySet())) // 시간표가 끝나서 남은 알람이 없을 때
+    }
+
     @Test fun `요일 글자`() {
         fun text(days: String) = small(""", { "name": "x", "days": "$days", "start": "20:00", "end": "21:00" }""")
             .alarms(LocalDate.parse("2026-12-28")).single { it.name == "x" }.let { it.group to it.dayText }

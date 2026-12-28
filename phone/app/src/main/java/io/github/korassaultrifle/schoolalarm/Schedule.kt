@@ -72,6 +72,28 @@ data class AlarmEvent(
     val color: Int = DAWN,
 )
 
+/** 켜고 끈 상태. 통째로 꺼도 하나씩 꺼 둔 것은 그대로 기억해요. all은 시간표에 있는 알람 전부의 이름표 */
+data class Switches(val allOff: Boolean = false, val muted: Set<String> = emptySet()) {
+    /** 지금 안 울리는 알람들 */
+    fun silent(all: Set<String>): Set<String> = if (allOff) all else muted
+
+    /** 하나씩 꺼서 남은 게 없어도 꺼진 거예요 */
+    fun isOff(all: Set<String>): Boolean = all.isNotEmpty() && (allOff || muted.containsAll(all))
+
+    /** 통째로 켜고 끄기. 하나씩 다 꺼 둔 상태에서 켜면 다 켜요 */
+    fun flipAll(all: Set<String>): Switches = when {
+        !isOff(all) -> copy(allOff = true)
+        muted.containsAll(all) -> Switches()
+        else -> copy(allOff = false)
+    }
+
+    /** 하나만 켜고 끄기. 통째로 꺼 둔 동안 하나를 켜면 그것만 켜져요 */
+    fun flip(key: String, all: Set<String>): Switches {
+        val quiet = silent(all)
+        return Switches(muted = if (key in quiet) quiet - key else quiet + key)
+    }
+}
+
 const val DAWN = 0xFFF8CF9C.toInt()
 const val SKY = 0xFFDBE8F0.toInt()
 private const val INK = 0xFF151515.toInt()
@@ -160,6 +182,8 @@ class Schedule(
         .filter { it.ring != Ring.NONE && (it.on ?: it.until) >= today }
         .distinctBy { it.key }
         .sortedBy { it.start }
+
+    fun keys(today: LocalDate): Set<String> = alarms(today).map { it.key }.toSet()
 
     /** now 뒤에 울릴 것들을 가까운 순서로. muted는 꺼 둔 알람의 이름표 */
     fun eventsAfter(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet(), limit: Int = 1, muted: Set<String> = emptySet()): List<AlarmEvent> =

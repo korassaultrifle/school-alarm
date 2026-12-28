@@ -17,7 +17,8 @@ class Bands(
     private val ctx: Context,
     private val minute: Int, // 지금 시각(분). 오늘이 아니면 -1
     private val next: Pair<Int, String>?, // 다음 알람이 시작하는 분과 "30분 뒤"
-    private val muted: Set<String>, // 꺼 둔 알람
+    private val muted: Set<String>, // 하나씩 꺼 둔 알람
+    private val off: Boolean, // 통째로 꺼 뒀는지. 맨 위에 크게 적혀 있어서 줄마다 적지는 않아요
     private val showPast: Boolean,
     private val onShowPast: (Boolean) -> Unit,
     private val onPick: () -> Unit,
@@ -87,10 +88,10 @@ class Bands(
         val name = ctx.label(it.name, 21f, ink, semi = true)
         val memo = it.note.ifEmpty { if (it.ring == Ring.NONE) "${hhmm(it.end)}까지" else "" }
         val end: View? = when {
-            it.ring != Ring.NONE && it.key in muted -> ctx.label("꺼짐", 17f, ink)
+            !off && it.ring != Ring.NONE && it.key in muted -> ctx.label("꺼짐", 17f, ink)
             it === live -> ctx.label("지금", 17f, ink, semi = true)
             next != null && it.start == next.first && it.ring != Ring.NONE -> ctx.label(next.second, 17f, ink, semi = true)
-            it.ring == Ring.LOUD -> ImageView(ctx).apply {
+            !off && it.ring == Ring.LOUD -> ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_bell)
                 imageTintList = ColorStateList.valueOf(ink)
                 contentDescription = "끌 때까지 울리는 알람"

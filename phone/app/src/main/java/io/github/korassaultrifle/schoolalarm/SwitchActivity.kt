@@ -10,21 +10,24 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.CompoundButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import java.time.LocalDate
 
 /** 알람마다 켜고 끄는 화면. 누르는 즉시 저장되고 알람도 다시 걸려요 */
 class SwitchActivity : Screen() {
+    private lateinit var lead: TextView
     private lateinit var list: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         list = column()
         val col = column().apply { setPadding(0, dp(28), 0, dp(28)) }
-        col.addView(label("알람 켜고 끄기", 32f, semi = true).apply {
+        col.addView(label("하나씩 켜고 끄기", 32f, semi = true).apply {
             letterSpacing = -0.03f
             setPadding(dp(24), 0, dp(24), 0)
         })
-        col.addView(label("끈 알람은 다시 켤 때까지 안 울려요.", 17f).apply { setPadding(dp(24), 0, dp(24), 0) }, params(top = 6))
+        lead = label("", 17f).apply { setPadding(dp(24), 0, dp(24), 0) }
+        col.addView(lead, params(top = 6))
         col.addView(list, params(width = MATCH_PARENT))
         setContentView(ScrollView(this).apply {
             setBackgroundColor(getColor(R.color.paper))
@@ -40,21 +43,21 @@ class SwitchActivity : Screen() {
 
     private fun draw() {
         val alarms = Store.load(this).alarms(LocalDate.now())
-        val muted = Store.muted(this)
+        val keys = alarms.map { it.key }.toSet()
+        val switches = Store.switches(this)
+        val quiet = switches.silent(keys)
+        lead.text = if (switches.isOff(keys)) "지금은 다 꺼져 있어요. 누르면 그 알람만 켜져요." else "끈 알람은 다시 켤 때까지 안 울려요."
         list.removeAllViews()
         for (group in GROUPS) {
             val some = alarms.filter { it.group == group }
             if (some.isEmpty()) continue
             list.addView(label(group, 19f, semi = true).apply { setPadding(dp(24), 0, dp(24), dp(10)) }, params(top = 26))
-            some.forEach { list.addView(row(it, on = it.key !in muted), params(width = MATCH_PARENT)) }
+            some.forEach { list.addView(row(it, on = it.key !in quiet, keys), params(width = MATCH_PARENT)) }
         }
-        val keys = alarms.map { it.key }.toSet()
-        val allOff = muted.containsAll(keys)
-        list.addView(block(if (allOff) "모두 켜기" else "모두 끄기", 19f, getColor(R.color.paper), 60, semi = false) { set(keys, off = !allOff) }, params(top = 16, width = MATCH_PARENT))
-        list.addView(pill("닫기", 22f, getColor(R.color.ink), 76) { finish() }, params(top = 12, left = 24, width = MATCH_PARENT).apply { rightMargin = dp(24) })
+        list.addView(pill("닫기", 22f, getColor(R.color.ink), 76) { finish() }, params(top = 28, left = 24, width = MATCH_PARENT).apply { rightMargin = dp(24) })
     }
 
-    private fun row(it: Item, on: Boolean): LinearLayout {
+    private fun row(it: Item, on: Boolean, keys: Set<String>): LinearLayout {
         val back = if (on) it.color else getColor(R.color.empty)
         val ink = if (on) inkOn(it.color) else getColor(R.color.muted)
         val name = column()
@@ -67,16 +70,15 @@ class SwitchActivity : Screen() {
             setPadding(dp(24), dp(11), dp(24), dp(11))
             setBackgroundColor(back)
             contentDescription = "${it.group} ${hhmm(it.start)} ${it.name} ${if (on) "켜짐" else "꺼짐"}"
-            press(ink) { set(setOf(it.key), off = on) }
+            press(ink) { flip(it.key, keys) }
             addView(label(hhmm(it.start), 21f, ink).apply { minWidth = dp(78) })
             addView(name, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(Toggle(context, on, ink, back), params(left = 12))
         }
     }
 
-    private fun set(keys: Set<String>, off: Boolean) {
-        Store.setMuted(this, keys, off)
-        Alarms.reschedule(this)
+    private fun flip(key: String, keys: Set<String>) {
+        Alarms.switch(this, Store.switches(this).flip(key, keys))
         draw()
     }
 
@@ -86,7 +88,7 @@ class SwitchActivity : Screen() {
 }
 
 /** 켜짐은 꽉 찬 알약, 꺼짐은 테두리만. 누르는 건 줄 전체가 받아요 */
-class Toggle(ctx: Context, on: Boolean, private val ink: Int, private val back: Int) : CompoundButton(ctx) {
+class Toggle(ctx: Context, on: Boolean, private val ink: Int, private val back: Int, private val high: Int = 30) : CompoundButton(ctx) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     init {
@@ -95,7 +97,7 @@ class Toggle(ctx: Context, on: Boolean, private val ink: Int, private val back: 
         isFocusable = false
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(context.dp(52), context.dp(30))
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(context.dp(high * 26 / 15), context.dp(high))
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()

@@ -41,11 +41,12 @@ class MainActivity : Screen() {
     private lateinit var scroll: ScrollView
     private lateinit var count: TextView
     private lateinit var until: TextView
+    private lateinit var power: LinearLayout
     private lateinit var again: Button
     private lateinit var setup: LinearLayout
     private lateinit var days: LinearLayout
     private lateinit var list: LinearLayout
-    private lateinit var switches: Button
+    private lateinit var each: Button
     private lateinit var dayOff: Button
     private lateinit var foot: TextView
 
@@ -117,6 +118,12 @@ class MainActivity : Screen() {
         col.addView(count, params(width = MATCH_PARENT))
         until = label("", 22f).apply { setPadding(dp(24), 0, dp(24), 0) }
         col.addView(until, params(top = 2, width = MATCH_PARENT))
+        power = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(64)
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+        }
+        col.addView(power, params(top = 14, width = MATCH_PARENT))
         again = block("", 17f, DAWN, 60) { Alarms.cancelLater(this); draw() }
         col.addView(again, params(top = 24, width = MATCH_PARENT))
 
@@ -128,8 +135,8 @@ class MainActivity : Screen() {
         list = column()
         col.addView(list, params(width = MATCH_PARENT))
 
-        switches = block("", 19f, paper, 60, semi = false) { openSwitches() }
-        col.addView(switches, params(top = 16, width = MATCH_PARENT))
+        each = block("", 19f, paper, 60, semi = false) { openSwitches() }
+        col.addView(each, params(top = 16, width = MATCH_PARENT))
         dayOff = block("", 19f, paper, 60, semi = false) {
             Store.setDayOff(this, day, day !in Store.daysOff(this))
             Alarms.reschedule(this)
@@ -156,17 +163,20 @@ class MainActivity : Screen() {
         val now = LocalDateTime.now()
         val today = now.toLocalDate()
         drawnMinute = System.currentTimeMillis() / 60_000
-        val off = Store.daysOff(this)
-        val muted = Store.muted(this)
-        val next = schedule.eventsAfter(now, off, muted = muted).firstOrNull()
+        val daysOff = Store.daysOff(this)
+        val switches = Store.switches(this)
+        val keys = schedule.keys(today)
+        val off = switches.isOff(keys)
+        val next = if (off) null else schedule.eventsAfter(now, daysOff, muted = switches.muted).firstOrNull()
         val left = next?.let { remaining((Duration.between(now, it.at).seconds + 59) / 60) }
 
-        drawNext(today, next, left)
+        drawNext(today, next, left, off)
+        drawPower(off, keys)
         drawSetup()
-        drawDays(today, off)
+        drawDays(today, daysOff)
 
         list.removeAllViews()
-        val items = schedule.itemsOn(day, off)
+        val items = schedule.itemsOn(day, daysOff)
         val holiday = schedule.holiday(day)
         val empty = if (holiday != null) "$holiday, 알바 쉬는 날이에요." else "이날은 알람이 없어요."
         if (holiday != null || items.isEmpty()) list.addView(label(empty, 21f, semi = true).apply { setPadding(dp(24), 0, dp(24), dp(20)) })
@@ -174,26 +184,29 @@ class MainActivity : Screen() {
             this,
             minute = if (day == today) now.hour * 60 + now.minute else -1,
             next = if (next != null && left != null && next.at.toLocalDate() == day && day == today) next.at.hour * 60 + next.at.minute to left else null,
-            muted = muted,
+            muted = switches.muted,
+            off = off,
             showPast = showPast,
             onShowPast = { showPast = it; draw() },
             onPick = ::openSwitches,
         ).into(list, items)
 
-        val quiet = schedule.alarms(today).count { it.key in muted }
-        switches.text = if (quiet == 0) "알람 켜고 끄기" else "알람 켜고 끄기 (${quiet}개 꺼짐)"
+        val quiet = keys.count { it in switches.muted }
+        each.text = if (off || quiet == 0) "하나씩 켜고 끄기" else "하나씩 켜고 끄기 (${quiet}개 꺼짐)"
 
         dayOff.visibility = if (schedule.worksOn(day)) View.VISIBLE else View.GONE
-        dayOff.text = if (day in off) "다시 출근하는 날로 바꾸기" else "이날은 알바 쉬기"
+        dayOff.text = if (day in daysOff) "다시 출근하는 날로 바꾸기" else "이날은 알바 쉬기"
         foot.text = "${shortDate(schedule.until)}까지의 시간표예요."
     }
 
-    private fun drawNext(today: LocalDate, next: AlarmEvent?, left: String?) {
-        count.text = left ?: "없음"
+    private fun drawNext(today: LocalDate, next: AlarmEvent?, left: String?, off: Boolean) {
+        count.text = if (off) "꺼짐" else left ?: "없음"
         count.fit(count.text.toString(), wide = resources.displayMetrics.widthPixels - dp(48), max = 60)
         count.setPadding((dp(24) - count.textSize * 0.05f).toInt(), 0, 0, 0) // 큰 글자는 왼쪽 여백이 커 보여서 아랫줄에 맞춰요
-        until.text = if (next == null) {
-            if (schedule.eventsAfter(LocalDateTime.now()).isEmpty()) "남은 알람이 없어요. 새 시간표가 필요해요." else "알람을 모두 꺼 뒀어요."
+        until.text = if (off) {
+            "켤 때까지 아무것도 안 울려요."
+        } else if (next == null) {
+            "남은 알람이 없어요. 새 시간표가 필요해요."
         } else {
             val word = when (val d = next.at.toLocalDate()) {
                 today -> ""
@@ -205,6 +218,22 @@ class MainActivity : Screen() {
         val later = Alarms.laterAt(this)
         again.visibility = if (later == null) View.GONE else View.VISIBLE
         if (later != null) again.text = "${hhmm(later)}에 다시 울리기로 했어요. 눌러서 취소"
+    }
+
+    /** 알람을 통째로 켜고 끄는 줄. 꺼 두면 검은 줄이 돼서 잊지 않게 */
+    private fun drawPower(off: Boolean, keys: Set<String>) {
+        val back = getColor(if (off) R.color.ink else R.color.paper)
+        val ink = inkOn(back)
+        power.visibility = if (keys.isEmpty()) View.GONE else View.VISIBLE
+        power.contentDescription = if (off) "알람 꺼짐" else "알람 켜짐"
+        power.setBackgroundColor(back)
+        power.press(ink) {
+            Alarms.switch(this, Store.switches(this).flipAll(keys))
+            draw()
+        }
+        power.removeAllViews()
+        power.addView(label("알람", 21f, ink, semi = true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        power.addView(Toggle(this, !off, ink, back, high = 36))
     }
 
     private fun drawDays(today: LocalDate, off: Set<LocalDate>) {
