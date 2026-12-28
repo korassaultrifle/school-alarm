@@ -372,6 +372,7 @@ def reboot():
 def galaxy():
     # 갤럭시 S 화면 크기(360x780)에 다크 모드, 글자 크기 보통과 크게
     sh("wm size 1080x2340; wm density 480; cmd uimode night yes")
+    wait(15)  # 화면 크기가 바뀌는 중에 앱을 열면, 가상 폰이 시작 화면(아이콘)을 못 치우고 계속 위에 남겨요
     for scale, name in (("1.0", "보통"), ("1.3", "크게")):
         sh(f"settings put system font_scale {scale}")
         set_time("2026-12-28 06:50:00")

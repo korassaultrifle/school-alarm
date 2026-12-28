@@ -114,6 +114,8 @@ class MainActivity : Screen() {
             letterSpacing = -0.045f
             fontFeatureSettings = null
             maxLines = 1
+            minHeight = dp(72) // 글자가 폭에 맞춰 작아져도 아랫줄이 움직이지 않게
+            gravity = Gravity.BOTTOM
         }
         col.addView(count, params(width = MATCH_PARENT))
         until = label("", 22f).apply { setPadding(dp(24), 0, dp(24), 0) }
