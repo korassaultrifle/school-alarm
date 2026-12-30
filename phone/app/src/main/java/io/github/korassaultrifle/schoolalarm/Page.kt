@@ -2,6 +2,7 @@ package io.github.korassaultrifle.schoolalarm
 
 import android.widget.ImageView
 import android.widget.ScrollView
+import java.time.LocalDateTime
 
 /** 아래 탭 하나의 화면 */
 abstract class Page(protected val app: MainActivity) {
@@ -28,7 +29,7 @@ class Power(private val app: MainActivity, tile: ImageView? = null) {
 
     val view = app.row(tile, name, memo, toggle).apply {
         pressSwitch {
-            Alarms.switch(app, Store.switches(app).flipAll(app.keys()))
+            Alarms.switch(app, Store.switches(app).flipAll(app.keys(), LocalDateTime.now()))
             app.redraw()
         }
     }

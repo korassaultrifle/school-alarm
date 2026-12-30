@@ -80,7 +80,7 @@ class Today(app: MainActivity) : Page(app) {
         for (card in listOfNotNull(app.setup.card(), Update.card(app))) setup.addView(card, app.wide().apply { bottomMargin = dp(10) })
         drawAlarm(time, daysOff, switches)
         drawWeek(today, daysOff)
-        drawList(if (day == today) time.hour * 60 + time.minute else -1, daysOff, switches)
+        drawList(time, daysOff, switches)
 
         rest.visibility = if (app.schedule.worksOn(day)) View.VISIBLE else View.GONE
         restName.text = if (day == today) "오늘은 알바 쉬기" else "${day.dayOfMonth}일은 알바 쉬기"
@@ -93,7 +93,7 @@ class Today(app: MainActivity) : Page(app) {
         ask.removeAllViews()
         if (item == null) return
         now.text = item.askText
-        next.text = if (switches.on(item)) "시작할 때와 끝나기 10분 전에 진동이 와요" else "고르면 오늘 일정에 맞춰 둘게요"
+        next.text = if (item.key in switches.muted) "고르면 오늘 일정에 맞춰 둘게요" else "시작할 때와 끝나기 ${SOON}분 전에 진동만 와요"
         ask.addView(app.choice(item, app.getColor(R.color.card)) { minute ->
             Alarms.pick(app, today, minute)
             app.redraw()
@@ -102,16 +102,17 @@ class Today(app: MainActivity) : Page(app) {
 
     /** 다음 알람과 모든 알람 스위치. 모두 꺼 두면 카드가 검게 바뀌어서 잊지 않게 해요 */
     private fun drawAlarm(time: LocalDateTime, daysOff: Set<LocalDate>, switches: Switches) {
-        val off = switches.isOff(app.keys())
+        val off = switches.isOff(app.keys(), time)
+        val (offName, offMemo) = app.schedule.offNote(time, daysOff, switches)
         val event = app.schedule.nextRing(time, daysOff, switches)
         alarm.visibility = if (app.keys().isEmpty()) View.GONE else View.VISIBLE
         fade(alarm.background as GradientDrawable, app.getColor(if (off) R.color.ink else R.color.card))
         bell.paint(app.getColor(if (off) R.color.text else R.color.blueSoft), app.getColor(if (off) R.color.off else R.color.blue))
         power.name.setTextColor(if (off) WHITE else app.getColor(R.color.text))
         power.memo.setTextColor(app.getColor(if (off) R.color.off else R.color.muted))
-        power.name.text = if (off) "알람을 모두 꺼 뒀어요" else "다음 알람"
+        power.name.text = if (off) offName else "다음 알람"
         power.memo.text = when {
-            off -> "켤 때까지 안 울려요"
+            off -> offMemo
             event == null -> "남은 알람이 없어요"
             else -> "${nearDay(event.at.toLocalDate(), time.toLocalDate())}${hhmm(event.at)} ${event.title}"
         }
@@ -156,8 +157,8 @@ class Today(app: MainActivity) : Page(app) {
         }
     }
 
-    /** minute은 지금 시각(분). 오늘이 아니면 -1 */
-    private fun drawList(minute: Int, daysOff: Set<LocalDate>, switches: Switches) {
+    private fun drawList(time: LocalDateTime, daysOff: Set<LocalDate>, switches: Switches) {
+        val minute = if (day == time.toLocalDate()) time.hour * 60 + time.minute else -1 // 지금 시각(분). 오늘이 아니면 -1
         val items = app.schedule.itemsOn(day, daysOff)
         val past = items.filter { minute >= it.lastEnd }
         val live = items.lastOrNull { minute >= it.start && minute < it.end && !it.undecided } // 겹치면 나중에 시작한 것
@@ -183,13 +184,13 @@ class Today(app: MainActivity) : Page(app) {
             val ink = app.getColor(if (old) R.color.muted else R.color.text)
             val icon = Icons.of(one.icon)
             val tile = if (old) app.tile(icon, app.getColor(R.color.back), app.getColor(R.color.faint)) else app.tile(icon, one.color)
-            val time = clock(one, ink, rings = switches.on(one) && !one.undecided)
+            val start = clock(one, ink, rings = switches.on(one, maxOf(time, one.startsAt(day))) && !one.undecided)
             val state = when (one) {
                 live -> "지금"
                 soon -> remaining((one.start - minute).toLong())
                 else -> ""
             }
-            val end = if (state.isEmpty()) time else app.stack(Gravity.END, time, app.label(state, 13f, app.getColor(R.color.blueText), 600))
+            val end = if (state.isEmpty()) start else app.stack(Gravity.END, start, app.label(state, 13f, app.getColor(R.color.blueText), 600))
             val row = app.row(tile, app.name(one.name).apply { setTextColor(ink) }, one.memo.ifEmpty { null }?.let(app::memo), end)
             row.pressRow { app.openItem(one, day) }
             list.addView(row, app.wide())

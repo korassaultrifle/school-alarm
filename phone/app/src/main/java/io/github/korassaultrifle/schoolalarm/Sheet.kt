@@ -10,6 +10,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.math.max
 
 /** 아래에서 올라오는 창. 아래로 쓸어내리거나 바깥을 누르면 닫혀요 */
@@ -57,6 +58,9 @@ class ItemSheet(private val app: MainActivity, private val item: Item, private v
     private val toggle = Toggle(app)
     private val pick = app.column()
 
+    /** 이 일정이 시작할 때의 상태를 보여 줘요. 다 꺼 뒀어도 내일 것은 켜져 있을 수 있어요 */
+    private val at get() = maxOf(LocalDateTime.now(), item.startsAt(day))
+
     init {
         val head = LinearLayout(app).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -71,7 +75,7 @@ class ItemSheet(private val app: MainActivity, private val item: Item, private v
         body.addView(pick, app.wide(side = 8))
         body.addView(app.row(null, app.name(if (item.ring == Ring.BUZZ) "진동" else "알람"), how, toggle).apply {
             pressSwitch {
-                Alarms.switch(app, Store.switches(app).flip(item, app.keys()))
+                Alarms.switch(app, Store.switches(app).flip(item, at))
                 app.redraw()
                 draw()
             }
@@ -91,14 +95,14 @@ class ItemSheet(private val app: MainActivity, private val item: Item, private v
     }
 
     private fun draw() {
-        val on = Store.switches(app).on(item)
+        val on = Store.switches(app).on(item, at)
         val now = app.schedule.itemsOn(day).firstOrNull { it.key == item.key } ?: item // 시각을 막 골랐을 수 있어요
         toggle.show(on)
         how.text = when {
             item.ring == Ring.BUZZ && !on -> "진동이 안 와요"
             !on -> "안 울려요"
             now.undecided -> "그날 시각을 고르면 진동만 와요"
-            now.ring == Ring.BUZZ -> "${hhmm(now.start)}과 ${hhmm(now.end - 10)}에 진동만 와요"
+            now.ring == Ring.BUZZ -> "${hhmm(now.start)}과 ${hhmm(now.end - SOON)}에 진동만 와요"
             now.ring == Ring.LOUD -> "끌 때까지 울려요"
             else -> "${hhmm(now.start)}에 한 번 알려 줘요"
         }

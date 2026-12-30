@@ -4,7 +4,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
-import java.time.LocalDate
+import java.time.LocalDateTime
 
 /** 「알람」 탭: 알람마다 켜고 끄기. 누르는 즉시 저장되고 알람도 다시 걸려요 */
 class AlarmList(app: MainActivity) : Page(app) {
@@ -23,14 +23,16 @@ class AlarmList(app: MainActivity) : Page(app) {
     }
 
     override fun draw() {
+        val now = LocalDateTime.now()
         val switches = Store.switches(app)
-        val alarms = app.schedule.alarms(LocalDate.now(), switches.extra)
+        val alarms = app.schedule.alarms(now.toLocalDate(), switches.extra)
         if (alarms != built) build(alarms)
-        val off = switches.isOff(app.keys())
-        power.memo.text = if (off) "하나를 켜면 그것만 울려요" else "한 번에 켜고 꺼요"
+        val off = switches.isOff(app.keys(), now)
+        power.memo.text = if (off) app.schedule.offNote(now, Store.daysOff(app), switches).second
+        else evening(now).let { "끄면 ${nearDay(it.toLocalDate(), now.toLocalDate())}${hhmm(it)}에 저절로 켜져요" }
         power.show(off)
         for (line in lines) line.run {
-            val on = switches.on(item)
+            val on = switches.on(item, now)
             toggle.show(on)
             if (on) tile.paint(item.color) else tile.paint(app.getColor(R.color.back), app.getColor(R.color.faint))
             name.setTextColor(app.getColor(if (on) R.color.text else R.color.muted))
@@ -59,7 +61,7 @@ class AlarmList(app: MainActivity) : Page(app) {
                 val memo = listOf(one.startsText.ifEmpty { hhmm(one.start) }, one.dayText, how).filter { it.isNotEmpty() }.joinToString(", ")
                 val row = app.row(tile, name, app.memo(memo), toggle)
                 row.pressSwitch {
-                    Alarms.switch(app, Store.switches(app).flip(one, app.keys()))
+                    Alarms.switch(app, Store.switches(app).flip(one, LocalDateTime.now()))
                     app.redraw()
                 }
                 card.addView(row, app.wide())

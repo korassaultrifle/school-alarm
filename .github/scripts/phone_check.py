@@ -67,7 +67,7 @@ def ui():
 
 
 def texts():
-    return [n.get("text") for n in ui().iter("node") if n.get("text")]
+    return [" ".join(n.get("text").split()) for n in ui().iter("node") if n.get("text")]
 
 
 def calm():
@@ -134,7 +134,7 @@ def shown(desc):
 
 
 def scheduled():
-    """걸려 있는 알람 시각 목록 (KST)"""
+    """걸려 있는 알람 시각 목록 (KST). 모두 꺼 둔 동안에는 저절로 켜지는 18:00도 나와요"""
     out = sh("dumpsys alarm")
     found = set()
     for m in re.finditer(r"tag=\*walarm\*:%s/\.AlarmReceiver.*?origWhen=(\S+ \S+)" % re.escape(PKG), out, re.S):
@@ -266,7 +266,7 @@ def day():
     down()
     shot("04_월요일_아래")
     seen += texts()
-    check("월요일 목록", all(any(x == t for t in seen) for x in ["07:00", "기상", "07:30", "출근 출발", "말씀 통독", "점심", "아니면 13:30", "집 근력 운동", "잘 준비"]), seen)
+    check("월요일 목록", all(any(x == t for t in seen) for x in ["07:00", "기상", "07:30", "출근 출발", "말씀 통독", "점심", "아니면 12:30", "집 근력 운동", "잘 준비"]), seen)
     whens = scheduled()
     print("걸린 알람:", whens)
     check("알람이 미리 여러 개 걸림", len(whens) >= 20, len(whens))
@@ -325,7 +325,7 @@ def day():
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(4)
     check("점심 시각을 안 골랐으면 물어봄", "오늘 점심은 몇 시예요?" in texts() and "점심 시간이에요" not in texts(), texts())
-    check("12:30을 고름", tap("점심 12:30") and "2026-12-28 13:20:00" in scheduled(), scheduled()[:4])
+    check("12:30을 고름", tap("점심 12:30") and "2026-12-28 13:25:00" in scheduled(), scheduled()[:4])
     shot("09_낮")
     seen = texts()
     check("지금 할 일과 다음 일정", all(t in seen for t in ["점심 시간이에요", "다음은 18:10 일본어", "내일 07:00 기상", "지금"]) and any(re.fullmatch(r"5시간 \d+분 뒤", t) for t in seen), seen)
@@ -450,7 +450,7 @@ def galaxy():
         sh(f"am force-stop {PKG}")
         sh(f"am start -W -n {PKG}/.MainActivity")
         wait(5)
-        check(f"다 끄기 ({name})", tap("모든 알람 켜짐") and shown("모든 알람 꺼짐") and not scheduled(), scheduled()[:4])
+        check(f"다 끄기 ({name})", tap("모든 알람 켜짐") and shown("모든 알람 꺼짐") and scheduled()[0] == f"{date} 18:00:00", scheduled()[:4])
         shot(f"24_갤럭시_{name}_꺼짐")
         check(f"다시 켜기 ({name})", tap("모든 알람 꺼짐") and shown("모든 알람 켜짐") and len(scheduled()) >= 20, len(scheduled()))
         tap("일본어")
@@ -486,10 +486,11 @@ def switch():
     check("출근 출발 끄기", tap("출근 출발") and not at("07:30") and at("07:00") and at("07:05"), scheduled()[:4])
     back()
 
-    # 통째로 끄기: 화면, 걸린 알람, 조용한 알림. 07:00이 지나도 안 울림
-    check("한 번 눌러 다 끄기", tap("모든 알람 켜짐") and shown("모든 알람 꺼짐") and not scheduled(), scheduled()[:4])
+    # 밤에 통째로 끄기: 내일 아침도 안 울린다고 알려 주고, 내일 18:00에 저절로 켜짐
+    check("한 번 눌러 다 끄기", tap("모든 알람 켜짐") and shown("모든 알람 꺼짐"))
+    check("내일 저녁까지는 안 울림", not at("07:00") and not at("07:05") and at("18:00") and "2026-12-29 07:00:00" in scheduled(), scheduled()[:4])
     seen = texts()
-    check("꺼졌다고 크게 보임", "알람을 모두 꺼 뒀어요" in seen and "켤 때까지 안 울려요" in seen, seen)
+    check("꺼졌다고 크게 보임", "알람을 모두 꺼 뒀어요" in seen and "내일 07:00 기상도 안 울려요 내일 18:00에 저절로 켜져요" in seen, seen)
     check("조용한 알림이 떠 있음", reminding())
     shot("44_다끔")
     sh("input keyevent KEYCODE_HOME")
@@ -498,41 +499,56 @@ def switch():
     wait(3)
     shot("45_조용한알림")
     sh("cmd statusbar collapse")
+
+    # 다 꺼 둔 동안 하나를 켜면 그것만
+    open_app()
+    tap("알람")
+    shot("46_알람탭_다꺼짐")
+    check("기상만 켜기", tap("기상") and at("07:00") and not at("07:05"), scheduled()[:4])
+    back()
+    seen = texts()
+    check("하나만 켜 둔 걸로 보임", shown("모든 알람 꺼짐") and "기상만 켜 뒀어요" in seen, seen)
+    shot("47_하나만켬")
+    sh("input keyevent KEYCODE_HOME")
     sh("input keyevent KEYCODE_SLEEP")
     set_time("2026-12-28 06:59:45")
+    check("켜 둔 기상은 울림", until(ringing, 60))
+    check("일어났어요 누름", until(lambda: "AlarmActivity" in top(), 10) and tap("일어났어요") and not ringing())
+    set_time("2026-12-28 07:04:45")
+    wait(40)
+    check("꺼 둔 체중 재기는 안 옴", "알림: 체중" not in sh("logcat -d -s HaruAlarm"))
+
+    # 저녁 6시에 저절로 켜짐. 하나씩 꺼 둔 출근 출발은 꺼진 채로
+    before = len(buzzes())
+    set_time("2026-12-28 17:59:45")
+    check("18:00에 소리 없이 다시 켜짐", until(lambda: "알람을 다시 켰어요" in notes(), 45) and not ringing() and len(buzzes()) == before)
+    check("다음 알람을 알려 줌", "다음은 내일 07:00 기상이에요" in notes())
+    awake()
+    sh("cmd statusbar expand-notifications")
+    wait(3)
+    shot("48_저절로켜짐")
+    sh("cmd statusbar collapse")
+    open_app()
+    check("첫 화면도 켜짐으로", shown("모든 알람 켜짐") and "내일 07:00 기상" in texts(), texts())
+    whens = scheduled()
+    check("출근 출발만 꺼진 채로", "2026-12-29 07:00:00" in whens and "2026-12-29 07:05:00" in whens and "2026-12-29 07:30:00" not in whens, whens[:8])
+
+    # 아침에 끄면 안 울리고, 다시 켜도 방금 지나간 알람은 안 울림
+    set_time("2026-12-29 06:50:00")
+    open_app()
+    check("아침에 다 끄기", tap("모든 알람 켜짐") and "07:00 기상도 안 울려요 18:00에 저절로 켜져요" in texts(), texts())
+    sh("input keyevent KEYCODE_HOME")
+    sh("input keyevent KEYCODE_SLEEP")
+    set_time("2026-12-29 06:59:45")
     wait(45)
     check("꺼 두면 기상이 안 울림", not ringing() and not service())
-    set_time("2026-12-28 07:29:45")
-    wait(45)
-    check("꺼 두면 출발도 안 울림", not ringing() and not service())
-
-    # 다시 켜기: 방금 지나간 07:30은 안 울리고, 하나씩 꺼 둔 출근 출발은 꺼진 채로
-    awake()
-    sh(f"am start -W -n {PKG}/.MainActivity")
-    wait(4)
+    open_app()
     check("한 번 눌러 다시 켜기", tap("모든 알람 꺼짐") and shown("모든 알람 켜짐") and len(scheduled()) >= 20, len(scheduled()))
     wait(4)
     check("켜자마자 지난 알람이 울리지 않음", not ringing() and not service())
-    whens = scheduled()
-    check("출근 출발만 꺼진 채로", "2026-12-29 07:00:00" in whens and "2026-12-29 07:05:00" in whens and "2026-12-29 07:30:00" not in whens, whens[:8])
     check("조용한 알림이 사라짐", not reminding())
-    sh("input keyevent KEYCODE_SLEEP")
-    set_time("2026-12-29 06:59:45")
-    check("다시 켠 기상은 울림", until(ringing, 60))
-    check("일어났어요 누름", tap("일어났어요") and not ringing())
     set_time("2026-12-29 07:04:50")
-    check("켜 둔 체중 재기는 알림 한 번", until(lambda: "체중 재기" in notes(), 40) and not ringing())
-
-    # 다 꺼 둔 동안 하나를 켜면 그것만
-    awake()
-    sh(f"am start -W -n {PKG}/.MainActivity")
-    wait(4)
-    check("또 다 끄기", tap("모든 알람 켜짐") and not scheduled(), scheduled()[:4])
-    tap("알람")
-    shot("46_알람탭_다꺼짐")
-    check("기상만 켜기", tap("기상") and bool(scheduled()) and all(w.endswith("07:00:00") for w in scheduled()), scheduled()[:4])
-    back()
-    check("첫 화면은 켜짐으로", shown("모든 알람 켜짐"))
+    check("켜 둔 체중 재기는 알림 한 번", until(lambda: "알림: 체중" in sh("logcat -d -s HaruAlarm"), 40) and not ringing())
 
 
 def lunch():
@@ -542,8 +558,11 @@ def lunch():
     set_time("2026-12-29 10:40:00")
     ready()
     seen = texts()
-    check("11시 전에는 안 물어봄", "다음은 점심, 12:30이나 13:30" in seen and asks not in seen, seen)
-    check("고르기 전에는 점심 진동이 없음", at(29, "11:00") and not at(29, "12:30") and not at(29, "13:20"), scheduled()[:4])
+    check("11시 전에는 안 물어봄", "다음은 점심, 11:30이나 12:30" in seen and asks not in seen, seen)
+    check("고르기 전에는 점심 진동이 없음", at(29, "11:00") and not at(29, "11:30") and not at(29, "12:25"), scheduled()[:4])
+
+    # 일하는 동안 모두 꺼 둬도 조용히 물어보고, 고르면 점심 진동만
+    check("낮에 모두 끄기", tap("모든 알람 켜짐") and "18:00에 저절로 켜져요" in texts() and at(29, "11:00") and at(29, "18:00") and at(30, "07:00"), scheduled()[:4])
     sh("input keyevent KEYCODE_HOME")
     sh("input keyevent KEYCODE_SLEEP")
     set_time("2026-12-29 10:59:45")
@@ -554,25 +573,30 @@ def lunch():
     sh("cmd statusbar expand-notifications")
     wait(3)
     shot("50_점심_묻는알림")
-    check("알림에서 13:30을 고름", tap("13:30"))
+    check("알림에서 12:30을 고름", tap("12:30"))
     shot("51_점심_고른알림")
-    check("고른 시각에 맞춰 걸림", at(29, "13:30") and at(29, "14:20") and not at(29, "12:30"), scheduled()[:4])
+    check("고른 시각에 맞춰 걸림", at(29, "12:30") and at(29, "13:25") and not at(29, "11:30"), scheduled()[:4])
     sh("cmd statusbar collapse")
-    check("묻는 알림은 사라짐", until(lambda: asks not in notes() and "오늘 점심 13:30" not in notes(), 20))
+    check("묻는 알림은 사라짐", until(lambda: asks not in notes() and "오늘 점심 12:30" not in notes(), 20))
+    open_app()
+    seen = texts()
+    check("점심 진동만 켜 둔 걸로 보임", "점심 진동만 켜 뒀어요" in seen and "나머지는 18:00에 저절로 켜져요" in seen and shown("12:30에 진동이 와요"), seen)
+    shot("51_점심_나머지는꺼둠")
 
+    sh("input keyevent KEYCODE_HOME")
     sh("input keyevent KEYCODE_SLEEP")
-    set_time("2026-12-29 13:29:45")
-    check("13:30에 진동이 옴", until(buzzes, 45))
+    set_time("2026-12-29 12:29:45")
+    check("12:30에 진동이 옴", until(buzzes, 45))
     check("소리는 안 남", not ringing() and not service() and "점심 시간이에요" in notes())
     print("   진동:", buzzes())
     once = len(buzzes())
-    set_time("2026-12-29 14:19:45")
-    check("끝나기 10분 전에 또 진동", until(lambda: len(buzzes()) > once, 45), buzzes())
-    check("10분 남았다고 보임", "점심 10분 남았어요" in notes() and not ringing())
+    set_time("2026-12-29 13:24:45")
+    check("끝나기 5분 전에 또 진동", until(lambda: len(buzzes()) > once, 45), buzzes())
+    check("5분 남았다고 보임", "점심 5분 남았어요" in notes() and not ringing())
     awake()
     sh("cmd statusbar expand-notifications")
     wait(3)
-    shot("52_점심_10분전")
+    shot("52_점심_5분전")
     sh("cmd statusbar collapse")
 
     # 다음 날은 앱에서 고르고, 창에서 바꿔 보기
@@ -581,13 +605,13 @@ def lunch():
     check("앱 맨 위에서 물어봄", asks in texts() and "다음 알람" in texts(), texts())
     check("다음 알람에는 소리 나는 것만", "내일 07:00 기상" in texts(), texts())
     shot("53_점심_앱에서")
-    check("12:30을 고르면 일정에 들어감", tap("점심 12:30") and "다음은 12:30 점심" in texts() and at(30, "12:30") and at(30, "13:20"), texts())
+    check("11:30을 고르면 일정에 들어감", tap("점심 11:30") and "다음은 11:30 점심" in texts() and at(30, "11:30") and at(30, "12:25"), texts())
     check("시각이 다 보임", not cut(), cut())
     shot("54_점심_고른뒤")
-    check("창에서 13:30으로 바꿈", tap("점심") and tap("점심 13:30") and at(30, "13:30") and at(30, "14:20") and not at(30, "12:30"), scheduled()[:4])
+    check("창에서 12:30으로 바꿈", tap("점심") and tap("점심 12:30") and at(30, "12:30") and at(30, "13:25") and not at(30, "11:30"), scheduled()[:4])
     shot("55_점심_창")
-    check("진동 끄기", tap("진동") and "진동이 안 와요" in texts() and not at(30, "13:30") and not at(30, "14:20"), scheduled()[:4])
-    check("진동 다시 켜기", tap("진동") and at(30, "13:30"), scheduled()[:4])
+    check("진동 끄기", tap("진동") and "진동이 안 와요" in texts() and not at(30, "12:30") and not at(30, "13:25"), scheduled()[:4])
+    check("진동 다시 켜기", tap("진동") and at(30, "12:30"), scheduled()[:4])
     tap("확인")
 
     # 안 고른 날은 점심 내내 조용
@@ -595,7 +619,7 @@ def lunch():
     set_time("2026-12-31 10:59:45")
     check("다음 날 또 물어봄", until(lambda: asks in notes(), 45))
     before = len(buzzes())
-    for t in ("12:29:45", "13:19:45", "13:29:45"):
+    for t in ("11:29:45", "12:29:45", "13:24:45"):
         set_time(f"2026-12-31 {t}")
         wait(30)
     check("안 고른 날은 점심 내내 조용", len(buzzes()) == before and not ringing(), buzzes())
@@ -655,19 +679,21 @@ def renew():
 
 
 def update():
-    # 쓰던 앱(릴리스에 올라가 있는 것) 위에 새 앱을 덮어 깔고, 열지 않은 채로 아침
-    set_time("2026-12-27 22:00:00")
+    # 쓰던 앱(릴리스에 올라가 있는 것)에서 낮에 모두 꺼 두고, 새 앱을 덮어 깔고, 열지 않은 채로 다음 날 아침
+    set_time("2026-12-28 12:50:00")
     ready()
     version = lambda: sh(f"dumpsys package {PKG} | grep -m1 versionCode=").split()[0]
     old = version()
-    check("옛 앱이 알람을 걸어 둠", "2026-12-28 07:00:00" in scheduled(), scheduled()[:4])
+    check("옛 앱이 알람을 걸어 둠", "2026-12-29 07:00:00" in scheduled(), scheduled()[:4])
+    check("옛 앱에서 모두 끄기", tap("모든 알람 켜짐") and shown("모든 알람 꺼짐"), texts())
     sh("input keyevent KEYCODE_HOME")
     print(adb("install", "-r", "school-alarm-phone.apk"), old, "->", version())
     check("더 새 앱으로 바뀜", version() > old, f"{old} {version()}")
     wait(3)
-    check("덮어 깔면 알람이 다시 걸림", until(lambda: "2026-12-28 07:00:00" in scheduled() and len(scheduled()) >= 20, 40), scheduled()[:4])
+    check("덮어 깔면 내일 알람이 걸림", until(lambda: "2026-12-29 07:00:00" in scheduled() and len(scheduled()) >= 20, 40), scheduled()[:4])
+    check("오늘 저녁까지는 꺼진 채로", scheduled()[0] == "2026-12-28 18:00:00", scheduled()[:4])
     sh("input keyevent KEYCODE_SLEEP")
-    set_time("2026-12-28 06:59:40")
+    set_time("2026-12-29 06:59:40")
     check("앱을 안 열어도 07:00에 울림", until(ringing, 60))
     check("알람 화면이 뜸", until(lambda: "AlarmActivity" in top(), 10), top())
     wait(2)

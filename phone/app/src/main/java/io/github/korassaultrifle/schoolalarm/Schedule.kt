@@ -11,6 +11,9 @@ import kotlin.math.pow
 /** LOUD = 끌 때까지 울림, SOFT = 알림 한 번, NONE = 일정으로만. 켜면 알림 한 번. BUZZ = 시각을 고른 날에만 소리 없이 진동 */
 enum class Ring { LOUD, SOFT, NONE, BUZZ }
 
+/** 점심처럼 시각을 고르는 일정은 끝나기 몇 분 전에 한 번 더 진동이 오는지 */
+const val SOON = 5
+
 data class Item(
     val name: String,
     val note: String,
@@ -28,7 +31,7 @@ data class Item(
     val skip: Set<LocalDate>,
     val color: Int,
     val icon: String,
-    val starts: List<Int> = emptyList(), // 그날그날 고르는 시작 시각들. 점심은 12:30이나 13:30
+    val starts: List<Int> = emptyList(), // 그날그날 고르는 시작 시각들. 점심은 11:30이나 12:30
     val askFrom: Int = 0, // 언제부터 고를 수 있는지
     val chosen: Boolean = false, // 그날 시각을 골랐는지
 ) {
@@ -38,21 +41,21 @@ data class Item(
     /** 끝나는 시각. 아직 안 골랐으면 가장 늦은 쪽으로 봐요 */
     val lastEnd: Int get() = if (undecided) starts.last() + end - start else end
 
-    /** "12:30이나 13:30" */
+    /** "11:30이나 12:30" */
     val startsText: String get() = starts.joinToString("이나 ", transform = ::hhmm)
 
-    /** 시각을 고른 일정. "아니면 13:30" 같은 설명은 이제 필요 없어요 */
+    /** 시각을 고른 일정. "아니면 12:30" 같은 설명은 이제 필요 없어요 */
     fun at(minute: Int): Item =
         if (minute !in starts) this else copy(start = minute, end = minute + end - start, note = "", chosen = true)
 
-    /** 아직 안 골랐으면 조용히 물어보고, 골랐으면 시작할 때와 끝나기 10분 전에 진동 */
+    /** 아직 안 골랐으면 조용히 물어보고, 골랐으면 시작할 때와 끝나기 조금 전에 진동 */
     fun buzzes(d: LocalDate): List<AlarmEvent> {
         fun event(minute: Int, title: String, note: String) =
             AlarmEvent(d.atStartOfDay().plusMinutes(minute.toLong()), title, note, color = color, icon = icon, buzz = !undecided, ask = undecided)
-        if (undecided) return listOf(event(askFrom, askText, "고르면 끝나기 10분 전에 진동으로 알려 줘요"))
+        if (undecided) return listOf(event(askFrom, askText, "고르면 끝나기 ${SOON}분 전에 진동으로 알려 줘요"))
         return listOf(
-            event(start, "$name 시간이에요", "${hhmm(end - 10)}에 한 번 더 진동이 와요"),
-            event(end - 10, "$name 10분 남았어요", "${hhmm(end)}까지예요"),
+            event(start, "$name 시간이에요", "${hhmm(end - SOON)}에 한 번 더 진동이 와요"),
+            event(end - SOON, "$name ${SOON}분 남았어요", "${hhmm(end)}까지예요"),
         )
     }
 
@@ -64,6 +67,9 @@ data class Item(
         on != null -> d == on
         else -> d.dayOfWeek in days && d >= from && d <= until
     }
+
+    /** 그날 시작하는 때 */
+    fun startsAt(d: LocalDate): LocalDateTime = d.atStartOfDay().plusMinutes(start.toLong())
 
     /** 이 알람을 껐다고 기억할 때 쓰는 이름표. 시각이나 색을 바꿔도 꺼진 채로 있어요 */
     val key: String get() = "$name|" + (on ?: days.sorted().joinToString("") { "${it.value}" })
@@ -116,28 +122,46 @@ data class AlarmEvent(
     val ask: Boolean = false, // 소리도 진동도 없이 물어보기만
 )
 
-/**
- * 알람을 켜고 끈 상태. 통째로 꺼도 하나씩 켜고 끈 것은 그대로 기억해요.
- * ring이 none인 일정은 처음에 안 울리고, 켜면 extra에 들어가서 알림이 한 번 와요.
- * 아래의 all은 알람 목록에 있는 것 전부의 이름표예요.
- */
-data class Switches(val allOff: Boolean = false, val muted: Set<String> = emptySet(), val extra: Set<String> = emptySet()) {
-    fun on(it: Item): Boolean = !allOff && it.key !in muted && (it.ring != Ring.NONE || it.key in extra)
+/** 통째로 끈 알람이 저절로 켜지는 때. 다음 저녁 6시라서, 낮에 꺼 두고 잊어도 다음 날 아침에는 울려요 */
+fun evening(now: LocalDateTime): LocalDateTime = now.toLocalDate().atTime(18, 0).let { if (now < it) it else it.plusDays(1) }
 
-    /** 하나씩 꺼서 남은 게 없어도 꺼진 거예요 */
-    fun isOff(all: Set<String>): Boolean = all.isNotEmpty() && (allOff || muted.containsAll(all))
+/**
+ * 알람을 켜고 끈 상태. 통째로 끄면 offUntil에 저절로 켜져요. 하나씩 켜고 끈 것은 그동안에도 그대로 기억해요.
+ * ring이 none인 일정은 처음에 안 울리고, 켜면 extra에 들어가서 알림이 한 번 와요.
+ * kept는 통째로 꺼 둔 동안에도 켜 둔 것. all은 알람 목록에 있는 것 전부의 이름표, at은 언제의 상태를 묻는지예요.
+ */
+data class Switches(
+    val offUntil: LocalDateTime? = null,
+    val muted: Set<String> = emptySet(),
+    val extra: Set<String> = emptySet(),
+    val kept: Set<String> = emptySet(),
+) {
+    /** 그때 통째로 꺼져 있는지 */
+    fun allOff(at: LocalDateTime): Boolean = offUntil != null && at < offUntil
+
+    fun on(it: Item, at: LocalDateTime): Boolean =
+        if (allOff(at)) it.key in kept else it.key !in muted && (it.ring != Ring.NONE || it.key in extra)
+
+    /** 꺼 뒀다고 보여 줄지. 하나씩 꺼서 남은 게 없어도 꺼진 거예요 */
+    fun isOff(all: Set<String>, at: LocalDateTime): Boolean =
+        all.isNotEmpty() && (allOff(at) && !kept.containsAll(all) || muted.containsAll(all))
 
     /** 통째로 켜고 끄기. 하나씩 다 꺼 둔 상태에서 켜면 다 켜요 */
-    fun flipAll(all: Set<String>): Switches = when {
-        !isOff(all) -> copy(allOff = true)
-        muted.containsAll(all) -> copy(allOff = false, muted = emptySet())
-        else -> copy(allOff = false)
-    }
+    fun flipAll(all: Set<String>, now: LocalDateTime): Switches =
+        if (!isOff(all, now)) copy(offUntil = evening(now), kept = emptySet())
+        else copy(offUntil = null, kept = emptySet(), muted = if (muted.containsAll(all)) emptySet() else muted)
 
-    /** 하나만 켜고 끄기. 통째로 꺼 둔 동안 하나를 켜면 그것만 켜져요 */
-    fun flip(it: Item, all: Set<String>): Switches =
-        if (on(it)) copy(muted = muted + it.key)
-        else Switches(muted = (if (allOff) all else muted) - it.key, extra = if (it.ring == Ring.NONE) extra + it.key else extra)
+    /** 하나만 켜고 끄기. 통째로 꺼 둔 동안 켜면 그것만 먼저 켜지고, 나머지는 저녁에 켜져요 */
+    fun flip(it: Item, at: LocalDateTime): Switches = when {
+        !on(it, at) -> copy(
+            muted = muted - it.key,
+            extra = if (it.ring == Ring.NONE) extra + it.key else extra,
+            kept = if (allOff(at)) kept + it.key else kept,
+        )
+        // 켰다가 다시 끄면 처음처럼 저녁에 같이 켜져요. 기상을 만져 보다가 다음 날 못 일어나지 않게요
+        allOff(at) -> copy(kept = kept - it.key, muted = if (it.ring == Ring.NONE) muted + it.key else muted)
+        else -> copy(muted = muted + it.key)
+    }
 }
 
 const val DAWN = 0xFFF8CF9C.toInt()
@@ -201,7 +225,7 @@ class Schedule(
     /** 지금 시각을 골라야 하는 일정. 11시부터 점심이 끝날 무렵까지 */
     fun toPick(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet()): Item? {
         val minute = now.hour * 60 + now.minute
-        return itemsOn(now.toLocalDate(), daysOff).firstOrNull { it.undecided && minute >= it.askFrom && minute < it.lastEnd - 10 }
+        return itemsOn(now.toLocalDate(), daysOff).firstOrNull { it.undecided && minute >= it.askFrom && minute < it.lastEnd - SOON }
     }
 
     /** 알람 목록: 원래 울리는 것과 따로 켠 것(extra). 이미 끝난 일정은 빼요 */
@@ -240,6 +264,23 @@ class Schedule(
     fun nextRing(now: LocalDateTime, daysOff: Set<LocalDate>, switches: Switches): AlarmEvent? =
         events(now, daysOff, switches).firstOrNull { !it.buzz && !it.ask }
 
+    /** 다 꺼 뒀을 때 적는 말. 저절로 켜지기 전에 그냥 지나가는 알람이 있으면 그것부터 알려요 */
+    fun offNote(now: LocalDateTime, daysOff: Set<LocalDate>, switches: Switches): Pair<String, String> {
+        val until = switches.offUntil?.takeIf { now < it } ?: return "알람을 모두 꺼 뒀어요" to "켤 때까지 안 울려요"
+        fun near(at: LocalDateTime) = nearDay(at.toLocalDate(), now.toLocalDate()) + hhmm(at)
+        val coming = generateSequence(now.toLocalDate()) { it.plusDays(1) }.takeWhile { it <= until.toLocalDate() }.toList().flatMap { d ->
+            itemsOn(d, daysOff).filter { it.key !in switches.muted && (it.ring != Ring.NONE || it.key in switches.extra) }.flatMap { one ->
+                val times = if (one.ring == Ring.BUZZ) one.buzzes(d).filter { !it.ask }.map { it.at } else listOf(one.startsAt(d))
+                times.filter { it > now && it < until }.map { one to it }
+            }
+        }
+        val kept = coming.filter { (one, _) -> one.key in switches.kept }.map { (one, _) -> one.name + if (one.ring == Ring.BUZZ) " 진동" else "" }.distinct()
+        val missed = coming.firstOrNull { (one, _) -> one.key !in switches.kept && one.ring != Ring.BUZZ }?.let { (one, at) -> "${near(at)} ${one.name}도 안 울려요" }
+        val back = "${near(until)}에 저절로 켜져요"
+        return if (kept.isEmpty()) "알람을 모두 꺼 뒀어요" to listOfNotNull(missed, back).joinToString("\n")
+        else kept.joinToString(", ") + "만 켜 뒀어요" to listOfNotNull(missed, "나머지는 $back").joinToString("\n")
+    }
+
     private fun events(now: LocalDateTime, daysOff: Set<LocalDate>, switches: Switches): Sequence<AlarmEvent> =
         generateSequence(now.toLocalDate()) { it.plusDays(1) }
             .takeWhile { it <= lastDay }
@@ -248,8 +289,11 @@ class Schedule(
 
     /** 하루에 울릴 것들. 같은 시각이면 소리 나는 것만 남겨요 */
     private fun eventsOn(d: LocalDate, daysOff: Set<LocalDate>, switches: Switches): List<AlarmEvent> {
-        val (buzz, ring) = itemsOn(d, daysOff).filter(switches::on).partition { it.ring == Ring.BUZZ }
-        return (rings(d, ring) + buzz.flatMap { it.buzzes(d) }).distinctBy { it.at }.sortedBy { it.at }
+        val (buzz, ring) = itemsOn(d, daysOff).partition { it.ring == Ring.BUZZ }
+        val rings = rings(d, ring.filter { switches.on(it, it.startsAt(d)) })
+        // 점심 시각을 묻는 건 소리도 진동도 없어서, 다 꺼 둔 동안에도 물어봐요
+        val buzzes = buzz.flatMap { one -> one.buzzes(d).filter { if (it.ask) one.key !in switches.muted else switches.on(one, it.at) } }
+        return (rings + buzzes).distinctBy { it.at }.sortedBy { it.at }
     }
 
     /** 같은 시각에 시작하는 일정은 알람 하나로 합쳐요 */

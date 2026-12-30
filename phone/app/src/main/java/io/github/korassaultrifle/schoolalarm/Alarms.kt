@@ -31,6 +31,7 @@ object Alarms {
     private const val FIRST = 100 // 알람 자리 번호 100~123
     private const val COUNT = 24 // 열흘 치쯤 미리 걸어 둬요. 하나가 빠져도 다음 것이 울리게
     private const val SNOOZE = 90
+    private const val EVENING = 91 // 모두 끄기가 저절로 풀리는 때
     private const val SOFT_ID = 11
     private const val BACKUP_ID = 12
     private const val QUIET_ID = 13
@@ -50,22 +51,45 @@ object Alarms {
             val ev = events.getOrNull(i)
             if (ev != null) set(ctx, FIRST + i, ev, 0) else cancel(ctx, FIRST + i)
         }
-        remind(ctx, switches.isOff(schedule.keys(now.toLocalDate(), switches.extra)) && RingService.current == null)
+        val until = switches.offUntil?.takeIf { now < it }
+        if (until == null) cancel(ctx, EVENING)
+        else put(ctx, EVENING, Intent(ctx, AlarmReceiver::class.java).putExtra("evening", true), until, loud = false)
+        // 점심을 묻는 동안에는 치워요. 두 알림이 같이 있으면 안드로이드 16이 묶어서 시각 단추를 가려요
+        val asking = schedule.toPick(now, Store.daysOff(ctx))?.let { it.key !in switches.muted } == true
+        val off = switches.isOff(schedule.keys(now.toLocalDate(), switches.extra), now) && !asking && RingService.current == null
+        remind(ctx, if (off) schedule.offNote(now, Store.daysOff(ctx), switches) else null)
         Log.i(TAG, "알람 ${events.size}개, 다음은 ${events.firstOrNull()}")
     }
 
     /** 켜고 끈 걸 저장하고 알람을 다시 걸어요 */
     fun switch(ctx: Context, to: Switches) {
+        val now = LocalDateTime.now()
         Store.setSwitches(ctx, to)
-        Store.setRung(ctx, LocalDateTime.now()) // 꺼 둔 동안 지나간 알람이 켜자마자 울리지 않게
-        if (to.allOff) cancelLater(ctx)
+        Store.setRung(ctx, now) // 꺼 둔 동안 지나간 알람이 켜자마자 울리지 않게
+        if (to.allOff(now)) cancelLater(ctx)
         reschedule(ctx)
+    }
+
+    /** 저녁이 돼서 저절로 켜졌을 때. 「꺼져 있어요」 알림 대신 다음 알람을 소리 없이 알려 줘요 */
+    fun backOn(ctx: Context) {
+        reschedule(ctx)
+        val now = LocalDateTime.now()
+        val switches = Store.switches(ctx)
+        if (switches.allOff(now)) return // 그사이에 다시 껐을 때
+        val next = Store.load(ctx).nextRing(now, Store.daysOff(ctx), switches) ?: return
+        val text = "다음은 ${nearDay(next.at.toLocalDate(), now.toLocalDate())}${hhmm(next.at)} ${isA(next.title)}"
+        post(ctx, QUIET_ID, quiet(ctx, "알람을 다시 켰어요", text).setAutoCancel(true).setTimeoutAfter(4 * 60 * 60_000L).build())
     }
 
     /** 오늘 점심 시각을 고르면 그 시각에 맞춰 다시 걸어요 */
     fun pick(ctx: Context, d: LocalDate, minute: Int) {
+        val now = LocalDateTime.now()
+        val switches = Store.switches(ctx)
+        val asked = Store.load(ctx).itemsOn(d, Store.daysOff(ctx)).firstOrNull { it.undecided && it.key !in switches.muted }
+        // 다 꺼 둔 동안에도 물어보고 골랐으니 점심 진동만 켜요. 고른 걸 바꿀 때는 켜고 끈 걸 건드리지 않아요
+        if (asked != null && switches.allOff(now)) Store.setSwitches(ctx, switches.copy(kept = switches.kept + asked.key))
         Store.setPick(ctx, d, minute)
-        Store.setRung(ctx, LocalDateTime.now()) // 방금 지나간 시각을 골라도 바로 진동이 오지 않게
+        Store.setRung(ctx, now) // 방금 지나간 시각을 골라도 바로 진동이 오지 않게
         NotificationManagerCompat.from(ctx).cancel(ASK_ID)
         reschedule(ctx)
     }
@@ -79,12 +103,16 @@ object Alarms {
 
     private fun set(ctx: Context, code: Int, ev: AlarmEvent, round: Int) {
         val fire = Intent(ctx, AlarmReceiver::class.java).putEvent(ev).putExtra("round", round).putExtra("again", code == SNOOZE)
+        put(ctx, code, fire, ev.at, ev.loud)
+    }
+
+    private fun put(ctx: Context, code: Int, fire: Intent, time: LocalDateTime, loud: Boolean) {
         val pi = PendingIntent.getBroadcast(ctx, code, fire, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val at = ev.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val at = time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val am = ctx.getSystemService(AlarmManager::class.java)
         when {
             !canExact(ctx) -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-            ev.loud -> am.setAlarmClock(AlarmManager.AlarmClockInfo(at, openApp(ctx)), pi)
+            loud -> am.setAlarmClock(AlarmManager.AlarmClockInfo(at, openApp(ctx)), pi)
             else -> am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
@@ -153,11 +181,10 @@ object Alarms {
             .build())
     }
 
-    /** 다 꺼 둔 동안 소리 없이 떠 있어요. 다시 켜는 걸 잊고 잠들지 않게 */
-    private fun remind(ctx: Context, off: Boolean) {
-        if (!off) return NotificationManagerCompat.from(ctx).cancel(QUIET_ID)
-        channels(ctx)
-        post(ctx, QUIET_ID, quiet(ctx, "알람이 꺼져 있어요", "켤 때까지 아무것도 안 울려요").setOngoing(true).build())
+    /** 다 꺼 둔 동안 소리 없이 떠 있어요. 언제 다시 켜지는지 잊지 않게 */
+    private fun remind(ctx: Context, note: Pair<String, String>?) {
+        if (note == null) return NotificationManagerCompat.from(ctx).cancel(QUIET_ID)
+        post(ctx, QUIET_ID, quiet(ctx, note.first, note.second.replace("\n", ", ")).setOngoing(true).build())
     }
 
     /** 소리 없이 진동만 세 번. 무음이어도 와요 */
@@ -190,7 +217,7 @@ object Alarms {
         val item = Store.load(ctx).itemsOn(day, Store.daysOff(ctx)).firstOrNull { it.undecided } ?: return
         Log.i(TAG, "물어보기: ${ev.title}")
         val n = quiet(ctx, ev.title, ev.note).setAutoCancel(true)
-            .setTimeoutAfter((item.lastEnd - 10 - item.askFrom) * 60_000L)
+            .setTimeoutAfter((item.lastEnd - SOON - item.askFrom) * 60_000L)
         item.starts.forEachIndexed { i, minute ->
             val pick = Intent(ctx, PickReceiver::class.java).putExtra("day", day.toString()).putExtra("minute", minute)
             n.addAction(0, hhmm(minute), PendingIntent.getBroadcast(ctx, 20 + i, pick, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
@@ -201,7 +228,9 @@ object Alarms {
     /** 알림에서 골랐을 때 잠깐 보여 주는 답 */
     fun picked(ctx: Context, d: LocalDate) {
         val item = Store.load(ctx).itemsOn(d, Store.daysOff(ctx)).firstOrNull { it.chosen } ?: return
-        post(ctx, ASK_ID, quiet(ctx, "오늘 ${item.name} ${hhmm(item.start)}", "시작할 때와 ${hhmm(item.end - 10)}에 진동만 와요").setTimeoutAfter(6000).build())
+        val left = item.buzzes(d).filter { it.at > LocalDateTime.now() }.joinToString("과 ") { hhmm(it.at) }
+        val text = if (left.isEmpty()) "오늘 일정에 맞춰 뒀어요" else "${left}에 진동만 와요"
+        post(ctx, ASK_ID, quiet(ctx, "오늘 ${item.name} ${hhmm(item.start)}", text).setTimeoutAfter(6000).build())
     }
 
     private fun quiet(ctx: Context, title: String, text: String): NotificationCompat.Builder {
@@ -267,6 +296,7 @@ fun Intent.event(): AlarmEvent? {
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.getBooleanExtra("evening", false)) return Alarms.backOn(ctx)
         val ev = intent.event() ?: return
         val now = LocalDateTime.now()
         val planned = !intent.getBooleanExtra("again", false) // 시간표에 있는 알람인지, 다시 울리기인지

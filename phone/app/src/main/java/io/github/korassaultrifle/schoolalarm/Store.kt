@@ -87,11 +87,17 @@ object Store {
         prefs(ctx).edit().putStringSet("picks", kept.map { (day, at) -> "$day $at" }.toSet()).apply()
     }
 
-    fun switches(ctx: Context): Switches =
-        prefs(ctx).run { Switches(getBoolean("allOff", false), getStringSet("muted", emptySet())!!.toSet(), getStringSet("extra", emptySet())!!.toSet()) }
+    fun switches(ctx: Context): Switches = prefs(ctx).run {
+        if (getBoolean("allOff", false)) { // 예전 앱은 직접 켤 때까지 꺼 뒀어요. 낮이면 저녁까지만 꺼 두고, 아니면 바로 켜요
+            val now = LocalDateTime.now()
+            edit().remove("allOff").putString("offUntil", if (now.hour in 9..17) evening(now).toString() else null).apply()
+        }
+        fun set(key: String) = getStringSet(key, emptySet())!!.toSet()
+        Switches(getString("offUntil", null)?.let { LocalDateTime.parse(it) }, set("muted"), set("extra"), set("kept"))
+    }
 
-    fun setSwitches(ctx: Context, s: Switches) =
-        prefs(ctx).edit().putBoolean("allOff", s.allOff).putStringSet("muted", s.muted).putStringSet("extra", s.extra).apply()
+    fun setSwitches(ctx: Context, s: Switches) = prefs(ctx).edit().putString("offUntil", s.offUntil?.toString())
+        .putStringSet("muted", s.muted).putStringSet("extra", s.extra).putStringSet("kept", s.kept).apply()
 }
 
 /** 앱을 안 열어도 하루 두 번쯤 시간표와 새 앱을 확인하고 알람을 다시 걸어요 */
