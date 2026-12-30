@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import java.time.LocalDate
@@ -210,19 +211,25 @@ object Alarms {
             .build())
     }
 
-    /** 점심 시각을 조용히 물어봐요. 앱을 안 열고 알림에서 바로 고를 수 있어요 */
+    /** 점심 시각을 조용히 물어봐요. 앱을 안 열고, 알림을 펼치지 않고도 바로 고를 수 있어요 */
     fun ask(ctx: Context, ev: AlarmEvent) {
         if (Screen.front) return // 앱을 보고 있으면 첫 화면에서 물어봐요
         val day = ev.at.toLocalDate()
         val item = Store.load(ctx).itemsOn(day, Store.daysOff(ctx)).firstOrNull { it.undecided } ?: return
         Log.i(TAG, "물어보기: ${ev.title}")
-        val n = quiet(ctx, ev.title, ev.note).setAutoCancel(true)
-            .setTimeoutAfter((item.lastEnd - SOON - item.askFrom) * 60_000L)
-        item.starts.forEachIndexed { i, minute ->
+        val view = RemoteViews(ctx.packageName, R.layout.ask)
+        view.setTextViewText(R.id.question, ev.title.replace("몇 시", "몇\u00A0시")) // 줄이 바뀌어도 "몇 시"는 붙어 있게
+        item.starts.zip(listOf(R.id.first, R.id.second)).forEachIndexed { i, (minute, id) ->
             val pick = Intent(ctx, PickReceiver::class.java).putExtra("day", day.toString()).putExtra("minute", minute)
-            n.addAction(0, hhmm(minute), PendingIntent.getBroadcast(ctx, 20 + i, pick, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            view.setTextViewText(id, hhmm(minute))
+            view.setOnClickPendingIntent(id, PendingIntent.getBroadcast(ctx, 20 + i, pick, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         }
-        post(ctx, ASK_ID, n.build())
+        post(ctx, ASK_ID, quiet(ctx, ev.title, ev.note)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(view)
+            .setAutoCancel(true)
+            .setTimeoutAfter((item.lastEnd - SOON - item.askFrom) * 60_000L)
+            .build())
     }
 
     /** 알림에서 골랐을 때 잠깐 보여 주는 답 */

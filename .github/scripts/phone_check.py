@@ -108,8 +108,8 @@ def ringing():
 
 
 def buzzes():
-    """이 앱이 낸 진동들. 폰이 기억하고 있는 최근 진동에서 찾아요"""
-    return [line.strip() for line in sh("dumpsys vibrator_manager").splitlines() if PKG in line]
+    """이 앱이 낸 진동들. 폰이 기억하고 있는 최근 진동에서 찾아요. 스위치를 누를 때 톡 하는 건 빼고요"""
+    return [line.strip() for line in sh("dumpsys vibrator_manager").splitlines() if PKG in line and "TOUCH" not in line]
 
 
 def service():
@@ -432,6 +432,15 @@ def galaxy():
         calm()
         shot(f"21_갤럭시_{name}_출발")
         check(f"출발했어요 누름 ({name})", tap("출발했어요"))
+        set_time(f"{date} 10:59:45")
+        check(f"11시에 물어봄 ({name})", until(lambda: "오늘 점심은 몇 시예요?" in notes(), 45))
+        awake()
+        sh("cmd statusbar expand-notifications")
+        wait(3)
+        shot(f"22_갤럭시_{name}_묻는알림")
+        seen = texts()
+        check(f"펼치지 않아도 시각이 보임 ({name})", all(t in seen for t in ["오늘 점심은 몇 시예요?", "11:30", "12:30"]), seen)
+        sh("cmd statusbar collapse")
         set_time(f"{date} 12:50:00")
         awake()
         sh(f"am force-stop {PKG}")
