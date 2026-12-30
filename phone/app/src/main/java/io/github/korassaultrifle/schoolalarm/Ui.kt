@@ -203,9 +203,9 @@ fun Context.cta(text: String, back: Int = getColor(R.color.blue), ink: Int = WHI
         press(onClick = onClick)
     }
 
-/** 점심 시각처럼 나란히 놓고 하나를 고르는 큰 버튼들. 고른 것만 파랗게 */
+/** 점심 시각처럼 나란히 놓고 하나를 고르는 큰 버튼들. 고른 것만 파랗게. 둘 다 아닌 시각을 골랐으면 그것도 보여요 */
 fun Context.choice(item: Item, back: Int, onPick: (Int) -> Unit) = LinearLayout(this).apply {
-    item.starts.forEachIndexed { i, minute ->
+    (if (item.chosen) (item.starts + item.start).distinct().sorted() else item.starts).forEachIndexed { i, minute ->
         val on = item.chosen && minute == item.start
         val button = cta(hhmm(minute), if (on) getColor(R.color.blue) else back, if (on) WHITE else getColor(R.color.text), size = 20f, height = 64, radius = 18) { onPick(minute) }
         button.isSelected = on

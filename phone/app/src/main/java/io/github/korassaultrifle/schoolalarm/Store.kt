@@ -8,6 +8,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -30,7 +32,7 @@ object Store {
     fun load(ctx: Context): Schedule {
         val bundled = Schedule.parse(ctx.assets.open(FILE).bufferedReader().use { it.readText() })
         val saved = runCatching { Schedule.parse(file(ctx).readText()) }.getOrNull()
-        return (if (saved != null && saved.updated >= bundled.updated) saved else bundled).with(picks(ctx))
+        return (if (saved != null && saved.updated >= bundled.updated) saved else bundled).with(picks(ctx), moves(ctx))
     }
 
     /** 인터넷에서 시간표를 다시 받아요. 바뀌었으면 true. 못 받거나 깨졌으면 쓰던 걸 그대로 써요 */
@@ -85,6 +87,24 @@ object Store {
         val today = LocalDate.now()
         val kept = picks(ctx).filterKeys { it >= today } + (d to minute)
         prefs(ctx).edit().putStringSet("picks", kept.map { (day, at) -> "$day $at" }.toSet()).apply()
+    }
+
+    /** 앱에서 바꾼 시작 시각들. 혹시 잘못 저장됐어도 알람은 울려야 하니 원래 시각으로 */
+    private fun moves(ctx: Context): List<Move> = runCatching {
+        val all = JSONArray(prefs(ctx).getString("moves", null) ?: "[]")
+        List(all.length()) { i ->
+            val o = all.getJSONObject(i)
+            Move(o.getString("key"), o.optString("day").ifEmpty { null }?.let { LocalDate.parse(it) }, o.getInt("from"), o.getInt("to"))
+        }
+    }.getOrDefault(emptyList())
+
+    /** day가 없으면 앞으로 계속, to가 없으면 원래대로. 앞으로 계속 바꾸면 하루만 바꿔 둔 것도 지워요 */
+    fun setMove(ctx: Context, item: Item, day: LocalDate?, to: Int?) {
+        val today = LocalDate.now()
+        val kept = moves(ctx).filter { (it.day == null || it.day >= today) && (it.key != item.key || day != null && it.day != day) }
+        val all = if (to == null || day == null && to == item.base) kept else kept + Move(item.key, day, item.base, to)
+        val text = JSONArray(all.map { JSONObject().put("key", it.key).put("day", it.day?.toString()).put("from", it.from).put("to", it.to) })
+        prefs(ctx).edit().putString("moves", text.toString()).apply()
     }
 
     fun switches(ctx: Context): Switches = prefs(ctx).run {

@@ -5,10 +5,12 @@ import android.app.Dialog
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.NumberPicker
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.math.max
@@ -52,7 +54,7 @@ open class Sheet(app: MainActivity) : Dialog(app, R.style.Sheet) {
     }
 }
 
-/** 일정 하나를 누르면 나오는 창: 언제 어떻게 울리는지, 켜고 끄기. 점심은 시각도 여기서 바꿔요 */
+/** 일정 하나를 누르면 나오는 창: 언제 어떻게 울리는지, 켜고 끄기, 시각 바꾸기 */
 class ItemSheet(private val app: MainActivity, private val item: Item, private val day: LocalDate) : Sheet(app) {
     private val how = app.memo("")
     private val toggle = Toggle(app)
@@ -73,6 +75,13 @@ class ItemSheet(private val app: MainActivity, private val item: Item, private v
         }
         body.addView(head, app.wide())
         body.addView(pick, app.wide(side = 8))
+        when {
+            item.starts.isEmpty() -> {
+                val memo = hhmm(item.start) + if (item.start == item.base) "" else ", 원래는 ${hhmm(item.base)}"
+                body.addView(app.row(null, app.name("시작 시각"), app.memo(memo), app.chip("바꾸기")).apply { pressRow { app.open(TimeSheet(app, item, day)) } }, app.wide())
+            }
+            day == LocalDate.now() -> body.addView(app.row(null, app.name("다른 시각"), app.memo("둘 다 아닐 때 골라요"), app.chip("고르기")).apply { pressRow { app.open(TimeSheet(app, item, day)) } }, app.wide())
+        }
         body.addView(app.row(null, app.name(if (item.ring == Ring.BUZZ) "진동" else "알람"), how, toggle).apply {
             pressSwitch {
                 Alarms.switch(app, Store.switches(app).flip(item, at))
@@ -91,7 +100,7 @@ class ItemSheet(private val app: MainActivity, private val item: Item, private v
     private fun whenText(): String {
         val days = item.dayText.ifEmpty { item.group }
         if (item.starts.isNotEmpty()) return "$days ${item.startsText}"
-        return listOf("$days ${hhmm(item.start)}", item.note).filter { it.isNotEmpty() }.joinToString(", ")
+        return listOf(days, item.note).filter { it.isNotEmpty() }.joinToString(", ")
     }
 
     private fun draw() {
@@ -112,5 +121,70 @@ class ItemSheet(private val app: MainActivity, private val item: Item, private v
             app.redraw()
             draw()
         }, app.wide(top = 4).apply { bottomMargin = app.dp(6) })
+    }
+}
+
+/** 시작 시각을 돌려서 고르는 창. 그날만 바꾸거나 앞으로 계속 바꿔요 */
+class TimeSheet(private val app: MainActivity, private val item: Item, private val day: LocalDate) : Sheet(app) {
+    private val hour = wheel(24, 1, item.start / 60)
+    private val minute = wheel(12, 5, item.start % 60 / 5)
+    private val picked get() = hour.value * 60 + minute.value * 5
+
+    init {
+        val lunch = item.starts.isNotEmpty()
+        body.addView(app.label(if (lunch) item.askText else "몇 시에 시작할까요?", 22f, weight = 700).apply { letterSpacing = -0.02f }, app.wide(top = 4, side = 12))
+        val memo = if (lunch) "시작할 때와 끝나기 ${SOON}분 전에 진동만 와요" else "${item.name}, 원래는 ${hhmm(item.base)}"
+        body.addView(app.label(memo, 15f, app.getColor(R.color.muted)), app.wide(top = 5, side = 12))
+        body.addView(wheels(), app.wide(top = 8))
+        when {
+            lunch -> body.addView(app.cta("고르기") { save("골랐어요") { Alarms.pick(app, day, picked) } }, app.wide(top = 8, side = 8))
+            item.on != null -> body.addView(app.cta("바꾸기") { save("바꿨어요") { Alarms.move(app, item, null, picked) } }, app.wide(top = 8, side = 8))
+            else -> body.addView(LinearLayout(app).apply {
+                val only = when (day) {
+                    LocalDate.now() -> "오늘만"
+                    LocalDate.now().plusDays(1) -> "내일만"
+                    else -> "${shortDate(day)}만"
+                }
+                addView(app.cta(only, app.getColor(R.color.back), app.getColor(R.color.soft)) { save("$only 바꿨어요") { Alarms.move(app, item, day, picked) } }, half(0))
+                addView(app.cta("앞으로 계속") { save("앞으로 계속 이 시각이에요") { Alarms.move(app, item, null, picked) } }, half(8))
+            }, app.wide(top = 8, side = 8))
+        }
+        if (!lunch && item.start != item.base) body.addView(
+            app.cta("원래 시각으로 되돌리기", 0, app.getColor(R.color.muted), size = 15f, height = 44) { save("원래 시각으로 돌렸어요") { Alarms.move(app, item, null, null) } },
+            app.wide(top = 6, side = 8),
+        )
+    }
+
+    private fun half(left: Int) = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = app.dp(left) }
+
+    private fun save(done: String, change: () -> Unit) {
+        change()
+        dismiss()
+        app.redraw()
+        app.say(done)
+    }
+
+    /** 시와 분. 가운데 회색 띠에 있는 게 고른 시각이에요 */
+    private fun wheels() = FrameLayout(app).apply {
+        addView(View(app).apply { background = app.rounded(app.getColor(R.color.back), 14) },
+            FrameLayout.LayoutParams(MATCH_PARENT, app.dp(50), Gravity.CENTER).apply { setMargins(app.dp(8), 0, app.dp(8), 0) })
+        addView(LinearLayout(app).apply {
+            gravity = Gravity.CENTER
+            addView(hour, LinearLayout.LayoutParams(app.dp(92), app.dp(184)))
+            addView(app.label(":", 24f, weight = 600))
+            addView(minute, LinearLayout.LayoutParams(app.dp(92), app.dp(184)))
+        }, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    }
+
+    private fun wheel(count: Int, step: Int, at: Int) = NumberPicker(app).apply {
+        minValue = 0
+        maxValue = count - 1
+        displayedValues = Array(count) { "%02d".format(it * step) }
+        value = at
+        wrapSelectorWheel = true
+        descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS // 글자판이 올라오지 않게
+        textSize = app.dp(24).toFloat()
+        textColor = INK
+        selectionDividerHeight = 0
     }
 }

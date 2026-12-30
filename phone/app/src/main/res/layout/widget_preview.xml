@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 폰의 위젯 고르는 화면에 보이는 본보기 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_back"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingHorizontal="18dp"
+    android:paddingVertical="12dp">
+
+    <TextView
+        style="@style/WidgetText"
+        android:text="쉬는 시간이에요"
+        android:textColor="@color/ink"
+        android:textSize="17sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="28dp"
+            android:layout_height="28dp">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:src="@drawable/widget_tile"
+                android:tint="#F0AB8B" />
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="6dp"
+                android:src="@drawable/ic_hiragana"
+                android:tint="@color/ink" />
+        </FrameLayout>
+
+        <TextView
+            style="@style/WidgetText"
+            android:layout_width="0dp"
+            android:layout_marginStart="11dp"
+            android:layout_weight="1"
+            android:text="일본어"
+            android:textColor="@color/text"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/WidgetText"
+            android:text="18:10"
+            android:textColor="@color/text"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="28dp"
+            android:layout_height="28dp">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:src="@drawable/widget_tile"
+                android:tint="#DBE8F0" />
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="6dp"
+                android:src="@drawable/ic_book"
+                android:tint="@color/ink" />
+        </FrameLayout>
+
+        <TextView
+            style="@style/WidgetText"
+            android:layout_width="0dp"
+            android:layout_marginStart="11dp"
+            android:layout_weight="1"
+            android:text="말씀 통독"
+            android:textColor="@color/text"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/WidgetText"
+            android:text="20:10"
+            android:textColor="@color/text"
+            android:textSize="15sp" />
+    </LinearLayout>
+</LinearLayout>

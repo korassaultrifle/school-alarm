@@ -2,13 +2,14 @@ package io.github.korassaultrifle.schoolalarm
 
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import java.time.LocalDateTime
 
-/** 「알람」 탭: 알람마다 켜고 끄기. 누르는 즉시 저장되고 알람도 다시 걸려요 */
+/** 「알람」 탭: 스위치로 켜고 끄고, 이름을 누르면 시각을 바꿀 수 있어요. 누르는 즉시 저장되고 알람도 다시 걸려요 */
 class AlarmList(app: MainActivity) : Page(app) {
-    private class Line(val item: Item, val row: View, val tile: ImageView, val name: TextView, val toggle: Toggle)
+    private class Line(val item: Item, val box: View, val tile: ImageView, val name: TextView, val toggle: Toggle)
 
     private val power = Power(app)
     private val groups = app.column()
@@ -36,7 +37,7 @@ class AlarmList(app: MainActivity) : Page(app) {
             toggle.show(on)
             if (on) tile.paint(item.color) else tile.paint(app.getColor(R.color.back), app.getColor(R.color.faint))
             name.setTextColor(app.getColor(if (on) R.color.text else R.color.muted))
-            row.contentDescription = "${item.group} ${hhmm(item.start)} ${item.name} ${if (on) "켜짐" else "꺼짐"}"
+            box.contentDescription = "${item.group} ${hhmm(item.start)} ${item.name} ${if (on) "켜짐" else "꺼짐"}"
         }
     }
 
@@ -59,15 +60,24 @@ class AlarmList(app: MainActivity) : Page(app) {
                     else -> ""
                 }
                 val memo = listOf(one.startsText.ifEmpty { hhmm(one.start) }, one.dayText, how).filter { it.isNotEmpty() }.joinToString(", ")
-                val row = app.row(tile, name, app.memo(memo), toggle)
-                row.pressSwitch {
-                    Alarms.switch(app, Store.switches(app).flip(one, LocalDateTime.now()))
-                    app.redraw()
+                val box = FrameLayout(app).apply {
+                    setPadding(0, dp(9), 0, dp(9))
+                    addView(toggle)
+                    pressSwitch {
+                        Alarms.switch(app, Store.switches(app).flip(one, LocalDateTime.now()))
+                        app.redraw()
+                    }
                 }
-                card.addView(row, app.wide())
-                Line(one, row, tile, name, toggle)
+                card.addView(app.row(tile, name, app.memo(memo), box).apply { pressRow { open(one) } }, app.wide())
+                Line(one, box, tile, name, toggle)
             }
         }
+    }
+
+    private fun open(one: Item) {
+        val daysOff = Store.daysOff(app)
+        val day = app.schedule.nextDay(one, LocalDateTime.now(), daysOff)
+        app.openItem(app.schedule.itemsOn(day, daysOff).firstOrNull { it.key == one.key } ?: one, day)
     }
 
     private companion object {

@@ -77,7 +77,8 @@ class Today(app: MainActivity) : Page(app) {
         app.schedule.nowAndNext(time, daysOff).let { (title, text) -> now.text = title; next.text = text }
         drawAsk(app.schedule.toPick(time, daysOff), today, switches)
         setup.removeAllViews()
-        for (card in listOfNotNull(app.setup.card(), Update.card(app))) setup.addView(card, app.wide().apply { bottomMargin = dp(10) })
+        val todo = listOfNotNull(app.setup.card(), Update.card(app)).ifEmpty { listOfNotNull(Widget.card(app)) }
+        for (card in todo) setup.addView(card, app.wide().apply { bottomMargin = dp(10) })
         drawAlarm(time, daysOff, switches)
         drawWeek(today, daysOff)
         drawList(time, daysOff, switches)

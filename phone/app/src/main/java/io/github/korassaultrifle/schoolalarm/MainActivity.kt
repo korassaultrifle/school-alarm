@@ -188,9 +188,13 @@ class MainActivity : Screen() {
         if (at == 0) super.onBackPressed() else pick(0)
     }
 
-    fun openItem(item: Item, day: LocalDate) {
+    fun openItem(item: Item, day: LocalDate) = open(ItemSheet(this, item, day))
+
+    /** 아래에서 올라오는 창은 한 번에 하나만 */
+    fun open(next: Sheet) {
         sheet?.dismiss()
-        sheet = ItemSheet(this, item, day).also { it.show() }
+        sheet = next
+        next.show()
     }
 
     /** 알림을 눌러서 열었을 때 */

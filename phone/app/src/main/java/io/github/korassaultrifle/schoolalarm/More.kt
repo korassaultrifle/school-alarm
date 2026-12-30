@@ -6,7 +6,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** 「전체」 탭: 체중 기록, 알람 시험, 새로고침, 폰 설정 */
+/** 「전체」 탭: 체중 기록, 알람 시험, 새로고침, 위젯 놓기, 폰 설정 */
 class More(app: MainActivity) : Page(app) {
     override fun draw() {
         body.removeAllViews()
@@ -27,6 +27,7 @@ class More(app: MainActivity) : Page(app) {
         tools.addView(app.row(app.tile(R.drawable.ic_refresh, grey, ink), app.name("새로고침"), app.memo("시간표와 앱을 받아요"), app.chip("받기")).apply {
             pressRow(app::refresh)
         })
+        tools.addView(Widget.line(app, grey, ink, strong = false))
         body.addView(tools, app.wide())
 
         val setup = app.setup.card() ?: app.card().apply {

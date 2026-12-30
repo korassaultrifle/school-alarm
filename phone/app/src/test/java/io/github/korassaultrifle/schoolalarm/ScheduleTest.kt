@@ -236,7 +236,7 @@ class ScheduleTest {
         assertEquals("알바 시간이에요 / 다음은 12:30 점심", at("2026-12-29T11:10", late))
         assertEquals("점심 시간이에요 / 내일 07:00 기상", at("2026-12-29T13:00", late))
         assertEquals("점심", asking("2026-12-30T11:10", late)) // 다음 날은 다시 물어봐요
-        assertTrue(lunch(s.with(mapOf(day to 12 * 60))).undecided) // 없는 시각은 못 골라요
+        assertEquals("12:00 13:00", lunch(s.with(mapOf(day to 12 * 60))).run { "${hhmm(start)} ${hhmm(end)}" }) // 둘 다 아닌 시각도 골라요
 
         // 진동을 끄면 물어보지도 않고, 소리 나는 알람만 「다음 알람」에 나와요
         assertEquals("점심|12345", lunch(s).key)
@@ -251,6 +251,49 @@ class ScheduleTest {
         assertEquals(listOf("07:00 기상"), events(late, all).take(1))
         assertEquals(buzz + "07:00 기상", events(late, all.flip(lunch(s), ten)))
         assertEquals("기상", late.nextRing(LocalDateTime.parse("2026-12-29T11:30"), emptySet(), Switches())?.title)
+    }
+
+    @Test fun `앱에서 시작 시각 바꾸기`() {
+        val s = small()
+        val tue = LocalDate.parse("2026-12-29")
+        val wake = s.itemsOn(tue).single { it.name == "기상" }
+        fun rings(s: Schedule, n: Int = 3) = s.eventsAfter(LocalDateTime.parse("2026-12-28T20:00"), limit = n, switches = Switches(muted = setOf("체중|12345"))).map { it.at.toString() }
+
+        // 내일만: 그날만 옮기고, 끝나는 시각도 같이 옮겨요
+        val once = s.with(emptyMap(), listOf(Move(wake.key, tue, 7 * 60, 8 * 60)))
+        assertEquals(listOf("2026-12-29T08:00", "2026-12-30T07:00", "2026-12-31T07:00"), rings(once))
+        assertEquals("08:00 08:05 07:00", once.itemsOn(tue).single { it.name == "기상" }.run { "${hhmm(start)} ${hhmm(end)} ${hhmm(base)}" })
+        assertEquals("오늘 일정이 끝났어요" to "내일 07:05 체중", once.nowAndNext(LocalDateTime.parse("2026-12-28T20:00")))
+        assertEquals(listOf(7 * 60, 7 * 60 + 5), once.alarms(tue).take(2).map { it.start }) // 알람 목록은 평소 시각
+
+        // 앞으로 계속. 그중 하루만 또 바꿀 수도 있어요
+        val always = Move(wake.key, null, 7 * 60, 6 * 60 + 30)
+        assertEquals(listOf("2026-12-29T06:30", "2026-12-30T06:30"), rings(s.with(emptyMap(), listOf(always)), 2))
+        assertEquals(listOf("2026-12-29T08:00", "2026-12-30T06:30"), rings(s.with(emptyMap(), listOf(always, Move(wake.key, tue, 7 * 60, 8 * 60))), 2))
+        assertEquals(6 * 60 + 30, s.with(emptyMap(), listOf(always)).alarms(tue).first().start)
+        assertEquals(wake.key, s.with(emptyMap(), listOf(always)).alarms(tue).first().key) // 꺼 둔 건 그대로 꺼져 있게
+
+        // 시간표 파일에서 원래 시각이 바뀌면 파일을 따라요
+        assertEquals(listOf("2026-12-29T07:00"), rings(s.with(emptyMap(), listOf(always.copy(from = 9 * 60))), 1))
+    }
+
+    @Test fun `위젯이 다시 그려지는 때`() {
+        val s = small(LUNCH)
+        fun next(t: String, s: Schedule) = s.nextChange(LocalDateTime.parse(t)).toString()
+        assertEquals("2026-12-29T07:00", next("2026-12-29T00:00", s))
+        assertEquals("2026-12-29T07:05", next("2026-12-29T07:00", s))
+        assertEquals("2026-12-29T11:00", next("2026-12-29T09:00", s)) // 점심을 묻기 시작할 때
+        assertEquals("2026-12-29T13:25", next("2026-12-29T12:30", s)) // 그만 물을 때
+        assertEquals("2026-12-29T18:00", next("2026-12-29T13:30", s))
+        assertEquals("2026-12-30T00:00", next("2026-12-29T18:00", s))
+        val picked = s.with(mapOf(LocalDate.parse("2026-12-29") to 12 * 60 + 30))
+        assertEquals("2026-12-29T12:30", next("2026-12-29T11:05", picked))
+        assertEquals("2026-12-29T13:30", next("2026-12-29T12:30", picked))
+        assertEquals(listOf("점심"), picked.later(LocalDateTime.parse("2026-12-29T11:05")).map { it.name })
+        assertEquals(emptyList<String>(), picked.later(LocalDateTime.parse("2026-12-29T12:30")).map { it.name })
+        val lunch = s.itemsOn(LocalDate.parse("2026-12-29")).single { it.name == "점심" }
+        assertEquals("2026-12-29", s.nextDay(lunch, LocalDateTime.parse("2026-12-29T09:00")).toString())
+        assertEquals("2026-12-30", s.nextDay(lunch, LocalDateTime.parse("2026-12-29T20:00")).toString())
     }
 
     @Test fun `요일 글자`() {

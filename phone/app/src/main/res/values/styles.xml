@@ -25,7 +25,16 @@
         <item name="android:windowExitAnimation">@anim/sheet_out</item>
     </style>
 
-    <!-- 점심을 묻는 알림에서 누르는 시각 -->
+    <!-- 첫 화면 위젯의 글자 -->
+    <style name="WidgetText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- 점심을 묻는 알림과 위젯에서 누르는 시각 -->
     <style name="AskTime">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">36dp</item>

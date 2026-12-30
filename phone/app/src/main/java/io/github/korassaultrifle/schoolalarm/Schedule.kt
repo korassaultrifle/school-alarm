@@ -34,6 +34,7 @@ data class Item(
     val starts: List<Int> = emptyList(), // 그날그날 고르는 시작 시각들. 점심은 11:30이나 12:30
     val askFrom: Int = 0, // 언제부터 고를 수 있는지
     val chosen: Boolean = false, // 그날 시각을 골랐는지
+    val base: Int = start, // 시간표 파일에 적힌 시작 시각
 ) {
     /** 골라야 하는데 아직 안 고른 일정 */
     val undecided: Boolean get() = starts.isNotEmpty() && !chosen
@@ -44,9 +45,11 @@ data class Item(
     /** "11:30이나 12:30" */
     val startsText: String get() = starts.joinToString("이나 ", transform = ::hhmm)
 
-    /** 시각을 고른 일정. "아니면 12:30" 같은 설명은 이제 필요 없어요 */
-    fun at(minute: Int): Item =
-        if (minute !in starts) this else copy(start = minute, end = minute + end - start, note = "", chosen = true)
+    /** 시작 시각을 옮긴 일정. 걸리는 시간은 그대로예요 */
+    fun movedTo(minute: Int): Item = copy(start = minute, end = minute + end - start)
+
+    /** 시각을 고른 일정. 둘 다 아닌 시각도 돼요. "아니면 12:30" 같은 설명은 이제 필요 없어요 */
+    fun at(minute: Int): Item = if (starts.isEmpty()) this else movedTo(minute).copy(note = "", chosen = true)
 
     /** 아직 안 골랐으면 조용히 물어보고, 골랐으면 시작할 때와 끝나기 조금 전에 진동 */
     fun buzzes(d: LocalDate): List<AlarmEvent> {
@@ -107,6 +110,11 @@ data class Item(
     private companion object {
         const val WEEK = "일월화수목금토"
     }
+}
+
+/** 앱에서 바꾼 시작 시각. day가 없으면 앞으로 계속. 시간표 파일에서 원래 시각(from)이 바뀌면 파일을 따라요 */
+data class Move(val key: String, val day: LocalDate?, val from: Int, val to: Int) {
+    fun fits(it: Item): Boolean = key == it.key && from == it.base
 }
 
 data class AlarmEvent(
@@ -199,9 +207,12 @@ class Schedule(
     private val holidays: Map<LocalDate, String>,
     private val items: List<Item>,
     private val picks: Map<LocalDate, Int> = emptyMap(),
+    private val moves: List<Move> = emptyList(),
 ) {
-    /** 그날 고른 점심 시각을 넣은 시간표 */
-    fun with(picks: Map<LocalDate, Int>) = Schedule(updated, until, holidays, items, picks)
+    /** 이 폰에서 고른 점심 시각과 바꾼 시작 시각을 넣은 시간표 */
+    fun with(picks: Map<LocalDate, Int>, moves: List<Move> = emptyList()) = Schedule(updated, until, holidays, items.map { one ->
+        moves.lastOrNull { it.day == null && it.fits(one) }?.let { one.movedTo(it.to) } ?: one
+    }, picks, moves)
 
     private val lastDay: LocalDate = items.fold(until) { a, it ->
         val b = it.on ?: it.until
@@ -219,6 +230,7 @@ class Schedule(
         val worksTomorrow = tomorrow !in daysOff && worksOn(tomorrow)
         return items.filter { it.fallsOn(d) && !(off && it.work) && (worksTomorrow || !it.eve) }
             .map { one -> picks[d]?.let(one::at) ?: one }
+            .map { one -> moves.lastOrNull { it.day == d && it.fits(one) }?.let { one.movedTo(it.to) } ?: one }
             .sortedBy { it.start }
     }
 
@@ -226,6 +238,25 @@ class Schedule(
     fun toPick(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet()): Item? {
         val minute = now.hour * 60 + now.minute
         return itemsOn(now.toLocalDate(), daysOff).firstOrNull { it.undecided && minute >= it.askFrom && minute < it.lastEnd - SOON }
+    }
+
+    /** 오늘 남은 일정 */
+    fun later(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet()): List<Item> =
+        itemsOn(now.toLocalDate(), daysOff).filter { it.startsAt(now.toLocalDate()) > now }
+
+    /** 이 일정이 다음에 시작하는 날. 「알람」 탭에서 눌렀을 때 어느 날 것을 보여 줄지 */
+    fun nextDay(one: Item, now: LocalDateTime, daysOff: Set<LocalDate> = emptySet()): LocalDate =
+        generateSequence(now.toLocalDate()) { it.plusDays(1) }.takeWhile { it <= lastDay }
+            .firstOrNull { d -> itemsOn(d, daysOff).any { it.key == one.key && it.startsAt(d) > now } } ?: now.toLocalDate()
+
+    /** 지금 할 일이 다음에 바뀌는 때. 일정이 시작하거나 끝날 때, 점심을 묻거나 그만 물을 때, 날이 바뀔 때 */
+    fun nextChange(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet()): LocalDateTime {
+        val midnight = now.toLocalDate().atStartOfDay()
+        val minutes = itemsOn(now.toLocalDate(), daysOff).flatMap { one ->
+            val asks = if (one.undecided) one.starts + one.askFrom + (one.lastEnd - SOON) else emptyList<Int>()
+            asks + one.start + one.end
+        }
+        return (minutes + 24 * 60).map { midnight.plusMinutes(it.toLong()) }.filter { it > now }.sorted().first()
     }
 
     /** 알람 목록: 원래 울리는 것과 따로 켠 것(extra). 이미 끝난 일정은 빼요 */

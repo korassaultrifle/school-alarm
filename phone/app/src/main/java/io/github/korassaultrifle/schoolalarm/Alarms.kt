@@ -60,6 +60,7 @@ object Alarms {
         val off = switches.isOff(schedule.keys(now.toLocalDate(), switches.extra), now) && !asking && RingService.current == null
         remind(ctx, if (off) schedule.offNote(now, Store.daysOff(ctx), switches) else null)
         Log.i(TAG, "알람 ${events.size}개, 다음은 ${events.firstOrNull()}")
+        runCatching { Widget.refresh(ctx) }.onFailure { Log.w(TAG, "위젯을 못 그림", it) } // 위젯 때문에 알람이 멈추면 안 돼요
     }
 
     /** 켜고 끈 걸 저장하고 알람을 다시 걸어요 */
@@ -92,6 +93,13 @@ object Alarms {
         Store.setPick(ctx, d, minute)
         Store.setRung(ctx, now) // 방금 지나간 시각을 골라도 바로 진동이 오지 않게
         NotificationManagerCompat.from(ctx).cancel(ASK_ID)
+        reschedule(ctx)
+    }
+
+    /** 시작 시각을 바꾸면 알람도 따라가요. day가 없으면 앞으로 계속, to가 없으면 원래대로 */
+    fun move(ctx: Context, item: Item, day: LocalDate?, to: Int?) {
+        Store.setMove(ctx, item, day, to)
+        Store.setRung(ctx, LocalDateTime.now()) // 방금 지나간 시각으로 바꿔도 바로 울리지 않게
         reschedule(ctx)
     }
 
@@ -218,12 +226,8 @@ object Alarms {
         val item = Store.load(ctx).itemsOn(day, Store.daysOff(ctx)).firstOrNull { it.undecided } ?: return
         Log.i(TAG, "물어보기: ${ev.title}")
         val view = RemoteViews(ctx.packageName, R.layout.ask)
-        view.setTextViewText(R.id.question, ev.title.replace("몇 시", "몇\u00A0시")) // 줄이 바뀌어도 "몇 시"는 붙어 있게
-        item.starts.zip(listOf(R.id.first, R.id.second)).forEachIndexed { i, (minute, id) ->
-            val pick = Intent(ctx, PickReceiver::class.java).putExtra("day", day.toString()).putExtra("minute", minute)
-            view.setTextViewText(id, hhmm(minute))
-            view.setOnClickPendingIntent(id, PendingIntent.getBroadcast(ctx, 20 + i, pick, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-        }
+        view.setTextViewText(R.id.question, together(ev.title))
+        times(ctx, view, item, day)
         post(ctx, ASK_ID, quiet(ctx, ev.title, ev.note)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(view)
@@ -232,7 +236,18 @@ object Alarms {
             .build())
     }
 
-    /** 알림에서 골랐을 때 잠깐 보여 주는 답 */
+    /** 줄이 바뀌어도 "몇 시"는 붙어 있게 */
+    fun together(text: String): String = text.replace("몇 시", "몇\u00A0시")
+
+    /** 점심 시각 단추 두 개. 묻는 알림과 위젯이 같이 써요 */
+    fun times(ctx: Context, view: RemoteViews, item: Item, day: LocalDate) =
+        item.starts.zip(listOf(R.id.first, R.id.second)).forEachIndexed { i, (minute, id) ->
+            val pick = Intent(ctx, PickReceiver::class.java).putExtra("day", day.toString()).putExtra("minute", minute)
+            view.setTextViewText(id, hhmm(minute))
+            view.setOnClickPendingIntent(id, PendingIntent.getBroadcast(ctx, 20 + i, pick, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        }
+
+    /** 알림이나 위젯에서 골랐을 때 잠깐 보여 주는 답 */
     fun picked(ctx: Context, d: LocalDate) {
         val item = Store.load(ctx).itemsOn(d, Store.daysOff(ctx)).firstOrNull { it.chosen } ?: return
         val left = item.buzzes(d).filter { it.at > LocalDateTime.now() }.joinToString("과 ") { hhmm(it.at) }
@@ -327,7 +342,7 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 }
 
-/** 점심 시각을 묻는 알림에서 시각을 눌렀을 때 */
+/** 점심 시각을 묻는 알림이나 위젯에서 시각을 눌렀을 때 */
 class PickReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val day = LocalDate.parse(intent.getStringExtra("day") ?: return)
