@@ -432,6 +432,7 @@ def galaxy():
         calm()
         shot(f"21_갤럭시_{name}_출발")
         check(f"출발했어요 누름 ({name})", tap("출발했어요"))
+        sh("input keyevent KEYCODE_HOME")  # 앱을 보고 있으면 알림 대신 첫 화면에서 물어봐요
         set_time(f"{date} 10:59:45")
         check(f"11시에 물어봄 ({name})", until(lambda: "오늘 점심은 몇 시예요?" in notes(), 45))
         awake()
@@ -708,6 +709,21 @@ def update():
     wait(2)
     shot("30_덮어깐뒤_기상")
     check("일어났어요 누름", tap("일어났어요") and not ringing())
+
+    # 밤에 모두 꺼 둔 채로 바꾸기. 직접 켤 때까지 꺼 두던 예전 앱이면 바로 켜고, 저절로 켜지는 앱이면 끈 대로 둬요
+    adb("uninstall", PKG)
+    print(adb("install", "old.apk"))
+    set_time("2026-12-29 21:00:00")
+    ready()
+    check("옛 앱에서 밤에 모두 끄기", tap("모든 알람 켜짐") and shown("모든 알람 꺼짐"), texts())
+    forever = "켤 때까지 안 울려요" in texts()
+    sh("input keyevent KEYCODE_HOME")
+    print(adb("install", "-r", "school-alarm-phone.apk"))
+    wait(5)
+    check("밤에 바꾸면 내일 07:00이 걸림" if forever else "밤에 끈 것은 끈 대로", until(lambda: ("2026-12-30 07:00:00" in scheduled()) == forever, 40), scheduled()[:4])
+    open_app()
+    check("첫 화면도 맞음", shown("모든 알람 켜짐" if forever else "모든 알람 꺼짐"), texts())
+    shot("31_밤에덮어깐뒤")
 
 
 {"day": day, "ignore": ignore, "reboot": reboot, "galaxy": galaxy, "update": update, "switch": switch, "lunch": lunch, "renew": renew}[PART]()
