@@ -55,8 +55,8 @@ class Widget : AppWidgetProvider() {
             val view = RemoteViews(ctx.packageName, R.layout.widget)
             val asking = schedule.toPick(now, daysOff)
             val (title, next) = schedule.nowAndNext(now, daysOff)
-            val room = if (height < 110) 0 else (height - if (asking == null) 54 else 76) / 34 // 남은 일정이 몇 줄 들어가는지
-            val rows = schedule.later(now, daysOff).take(room.coerceIn(0, 6))
+            val room = if (height < 110) 0 else (height - if (asking == null) 52 else 74) / 39 // 남은 일정이 몇 줄 들어가는지
+            val rows = schedule.later(now, daysOff).filter { it.key != asking?.key }.take(room.coerceIn(0, 6))
             view.setTextViewText(R.id.now, asking?.let { Alarms.together(it.askText) } ?: title)
             view.setTextViewText(R.id.next, next)
             view.setViewVisibility(R.id.next, if (asking == null && rows.isEmpty()) View.VISIBLE else View.GONE)

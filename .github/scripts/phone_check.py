@@ -658,9 +658,9 @@ def move():
     shot("80_일정창")
     seen = texts() if tap("바꾸기") else []
     check("시각을 고르는 창", all(t in seen for t in ["몇 시에 시작할까요?", "내일만", "앞으로 계속"]), seen)
-    check("한 칸 돌림", tap("08"))
+    check("한 칸씩 돌림", tap("08") and tap("05"))
     shot("81_시각고르기")
-    check("내일만 08:00", tap("내일만") and at("2026-12-30", "08:00") and not at("2026-12-30", "07:00") and at("2026-12-31", "07:00"), scheduled()[:6])
+    check("내일만 08:05", tap("내일만") and at("2026-12-30", "08:05") and not at("2026-12-30", "07:00") and at("2026-12-31", "07:00"), scheduled()[:6])
     check("첫 화면의 다음 알람도 바뀜", "내일 07:30 출근 출발" in texts(), texts())
     shot("82_바꾼뒤")
 
@@ -670,7 +670,7 @@ def move():
     set_time("2026-12-30 06:59:45")
     wait(40)
     check("원래 시각에는 안 울림", not ringing() and not service())
-    set_time("2026-12-30 07:59:45")
+    set_time("2026-12-30 08:04:45")  # 07:30 출발은 30분이 넘게 지나서 넘어가요
     check("바꾼 시각에 울림", until(ringing, 60) and until(lambda: "AlarmActivity" in top(), 10) and "기상" in texts(), texts())
     check("일어났어요 누름", tap("일어났어요") and not ringing())
 
@@ -717,7 +717,7 @@ def widget():
     check("첫 화면 위젯을 한 번 권함", "첫 화면 위젯" in texts(), texts())
     shot("70_위젯권하기")
     tap("놓기")
-    wait(3)
+    wait(8)
     shot("71_폰이물어봄")
     add = [n for n in ui().iter("node") if n.get("clickable") == "true" and re.match(r"add", n.get("text") or "", re.I)]
     check("폰이 첫 화면에 놓을지 물어봄", bool(add), texts())
@@ -727,6 +727,7 @@ def widget():
     check("위젯이 첫 화면에 보임", until(lambda: home("알바 시간이에요"), 60), texts())
     seen = texts()
     check("남은 일정이 보임", all(t in seen for t in ["점심", "11:30이나 12:30", "일본어", "18:10"]), seen)
+    wait(3)
     shot("72_위젯")
 
     # 11시에 물어보고, 위젯에서 바로 고르기

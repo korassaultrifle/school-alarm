@@ -8,25 +8,25 @@
     android:gravity="center_vertical"
     android:orientation="vertical"
     android:paddingHorizontal="18dp"
-    android:paddingVertical="12dp">
+    android:paddingVertical="14dp">
 
     <TextView
         style="@style/WidgetText"
         android:text="쉬는 시간이에요"
         android:textColor="@color/ink"
-        android:textSize="17sp"
+        android:textSize="18sp"
         android:textStyle="bold" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingTop="9dp">
 
         <FrameLayout
-            android:layout_width="28dp"
-            android:layout_height="28dp">
+            android:layout_width="30dp"
+            android:layout_height="30dp">
 
             <ImageView
                 android:layout_width="match_parent"
@@ -61,26 +61,26 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingTop="9dp">
 
         <FrameLayout
-            android:layout_width="28dp"
-            android:layout_height="28dp">
+            android:layout_width="30dp"
+            android:layout_height="30dp">
 
             <ImageView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:src="@drawable/widget_tile"
-                android:tint="#DBE8F0" />
+                android:tint="#666BA6" />
 
             <ImageView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:padding="6dp"
-                android:src="@drawable/ic_book"
-                android:tint="@color/ink" />
+                android:src="@drawable/ic_barbell"
+                android:tint="@color/card" />
         </FrameLayout>
 
         <TextView
@@ -88,13 +88,54 @@
             android:layout_width="0dp"
             android:layout_marginStart="11dp"
             android:layout_weight="1"
-            android:text="말씀 통독"
+            android:text="집 근력 운동"
             android:textColor="@color/text"
             android:textSize="15sp" />
 
         <TextView
             style="@style/WidgetText"
             android:text="20:10"
+            android:textColor="@color/text"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="9dp">
+
+        <FrameLayout
+            android:layout_width="30dp"
+            android:layout_height="30dp">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:src="@drawable/widget_tile"
+                android:tint="#525B93" />
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="6dp"
+                android:src="@drawable/ic_egg"
+                android:tint="@color/card" />
+        </FrameLayout>
+
+        <TextView
+            style="@style/WidgetText"
+            android:layout_width="0dp"
+            android:layout_marginStart="11dp"
+            android:layout_weight="1"
+            android:text="점심 싸기"
+            android:textColor="@color/text"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/WidgetText"
+            android:text="22:00"
             android:textColor="@color/text"
             android:textSize="15sp" />
     </LinearLayout>
