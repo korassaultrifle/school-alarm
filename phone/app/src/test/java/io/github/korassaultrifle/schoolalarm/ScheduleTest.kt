@@ -394,7 +394,7 @@ class ScheduleTest {
         val week = listOf("2027-01-04", "2027-01-09", "2027-01-10").flatMap(::all)
         fun item(name: String) = week.first { it.name == name }
         assertEquals("NHK 일본어 강의", item("일본어").opens)
-        for (name in listOf("집 근력 운동", "자전거 15km", "달리기 5km"))
+        for (name in listOf("헬스장", "달리기 5km"))
             assertEquals("루틴 https://korassaultrifle.github.io/routine/", "${item(name).opens} ${item(name).link}")
         assertTrue(item("말씀 통독").apps.size > 3)
         assertTrue(item("체중 재기").link.endsWith(WEIGHT))
