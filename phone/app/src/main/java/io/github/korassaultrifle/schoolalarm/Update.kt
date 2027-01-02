@@ -35,10 +35,17 @@ object Update {
     @Volatile
     var onChange: (() -> Unit)? = null
 
-    /** 바꾸기 시작한 때. 2분이 지나도 소식이 없으면 멈춘 걸로 봐요 */
+    /**
+     * 바꾸기 시작한 때. 구글 보안 검사(Play 프로텍트)가 처음 보는 앱이면 「앱 스캔」과 「설치」를 누를 때까지 기다려요.
+     * 5분이 지나도 소식이 없으면 멈춘 걸로 봐요
+     */
     @Volatile
     private var startedAt: Long? = null
-    val busy: Boolean get() = startedAt?.let { SystemClock.elapsedRealtime() - it < 120_000 } == true
+    val busy: Boolean get() = startedAt?.let { SystemClock.elapsedRealtime() - it < 5 * 60_000 } == true
+
+    /** 새 앱을 몇 % 받았는지 */
+    @Volatile
+    private var got = 0
 
     /** 시험할 때만 쓰는 값. adb shell settings put global haru_channel phone-test면 다른 자리에서 받고, haru_ask 1이면 폰이 물어보고 깔아요 */
     private fun trial(ctx: Context, name: String): String? = runCatching { Settings.Global.getString(ctx.contentResolver, "haru_$name") }.getOrNull()
@@ -78,8 +85,19 @@ object Update {
     @Synchronized
     private fun fetch(ctx: Context, v: Version): File {
         val f = file(ctx)
-        if (f.length() == v.size && sha256(f) == v.sha256) return f
-        Store.web(url(ctx, APK)) { from -> f.outputStream().use { from.copyTo(it) } }
+        if (f.length() == v.size && sha256(f) == v.sha256) return f.also { got = 100 }
+        got = 0
+        Store.web(url(ctx, APK)) { from -> f.outputStream().use { to ->
+            val part = ByteArray(1 shl 16)
+            var sum = 0L
+            while (true) {
+                val n = from.read(part).takeIf { it > 0 } ?: break
+                to.write(part, 0, n)
+                sum += n
+                val now = (sum * 10 / v.size).toInt() * 10
+                if (now > got) { got = now; if (busy) onChange?.invoke() }
+            }
+        } }
         check(f.length() == v.size && sha256(f) == v.sha256) { "받은 파일이 달라요" }
         Log.i(TAG, "새 앱을 받음: ${v.code}")
         return f
@@ -160,7 +178,11 @@ object Update {
                 stop(ctx, failed = false)
             }
         }
-        else -> stop(ctx, failed = status != PackageInstaller.STATUS_FAILURE_ABORTED) // 사용자가 안 바꾸겠다고 했을 때
+        PackageInstaller.STATUS_FAILURE_ABORTED -> { // 사용자나 보안 검사가 멈췄을 때. 앱에서 나갈 때마다 또 묻지 않게, 이 버전은 단추로만 바꿔요
+            newer(ctx)?.let { Store.prefs(ctx).edit().putLong("handOnly", it.code).apply() }
+            stop(ctx, failed = false)
+        }
+        else -> stop(ctx, failed = true)
     }
 
     /** 새 앱으로 바뀐 뒤. 눌러서 바꿨으면 다 됐다고 알려요 */
@@ -173,12 +195,14 @@ object Update {
     /** 첫 화면에 띄우는 카드. 할 일이 없으면 null */
     fun card(app: MainActivity): View? {
         val failed = newer(app)?.code == Store.prefs(app).getLong("failed", 0)
+        val asked = newer(app)?.code == Store.prefs(app).getLong("handOnly", 0) // 조용히 바꾸려다 폰이 물어봐서 멈췄는지
+        val scan = "폰이 물으면 「앱 스캔」을 누르고 「설치」를 눌러요"
         val (title, text, button) = when {
             !allowed(app) -> Triple("앱이 스스로 새로워지게", "켜 두면 다시 안 깔아도 돼요", "켜기")
             !isOut(app) -> return null
-            busy -> Triple("새 앱으로 바꾸는 중이에요", "다 되면 앱이 저절로 닫혀요", null)
+            busy -> Triple("새 앱으로 바꾸는 중이에요", if (got < 100) "받고 있어요, $got%" else scan, null)
             failed -> Triple("새 앱을 직접 받아 주세요", "받은 파일을 눌러 설치하면 돼요", "받기")
-            else -> Triple("새 앱이 나왔어요", "앱이 닫혔다가 새로 바뀌어요", "바꾸기")
+            else -> Triple("새 앱이 나왔어요", if (asked) scan else "앱이 닫혔다가 새로 바뀌어요", "바꾸기")
         }
         val tile = app.tile(R.drawable.ic_refresh, app.getColor(R.color.blueSoft), app.getColor(R.color.blue))
         val row = app.row(tile, app.name(title), app.memo(text), button?.let { app.chip(it, strong = true) })

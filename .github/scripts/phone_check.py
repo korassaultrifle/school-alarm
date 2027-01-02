@@ -617,12 +617,7 @@ def start():
     open_app()
     check("홈 화면에 추가한 루틴이 있으면 그걸로", tap("운동") and until(lambda: "org.chromium.webapk.routine" in top(), 20), top())
     open_app()
-    spot = next((n for n in ui().iter("node") if n.get("text") == "블로그"), None)
-    if spot is not None:  # 옆으로 넘기기
-        x1, y1, x2, y2 = map(int, re.findall(r"\d+", spot.get("bounds")))
-        sh(f"input swipe {x1} {y1} 60 {y1} 400")
-        wait(2)
-    shot("9e_옆으로넘김")
+    check("옆으로 안 밀어도 다 보임", all(t in texts() for t in ["운동", "일본어", "영어", "말씀", "블로그", "주식", "일기"]), texts())
     check("열 앱이 없으면 고르게 함", tap("일기") and until(lambda: "무엇을 열까요?" in texts(), 15), texts())
     shot("9f_앱이없을때")
 

@@ -6,7 +6,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import java.time.LocalDate
@@ -24,14 +23,10 @@ class Today(app: MainActivity) : Page(app) {
     private val start = app.column()
     private val setup = app.column()
 
-    private val quick = LinearLayout(app).apply { setPadding(dp(14), dp(16), dp(14), dp(14)) }
-    private val quickCard = app.card().apply {
-        setPadding(0, 0, 0, 0)
-        clipToOutline = true // 옆으로 넘길 때 둥근 모서리 밖으로 안 나가게
-        addView(HorizontalScrollView(app).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(quick)
-        }, app.wide())
+    /** 옆으로 안 밀고 한 줄에 다 보여요. 밀 수 있었을 때는 맨 앞의 운동이 가려져서 못 찾은 적이 있어요 */
+    private val quick = LinearLayout(app).apply {
+        background = app.rounded(app.getColor(R.color.card), 22)
+        setPadding(dp(8), dp(16), dp(8), dp(14))
     }
 
     private val alarm = app.card()
@@ -54,7 +49,7 @@ class Today(app: MainActivity) : Page(app) {
         body.addView(ask, app.wide())
         body.addView(start, app.wide())
         body.addView(setup, app.wide())
-        body.addView(quickCard, app.wide().apply { bottomMargin = dp(10) })
+        body.addView(quick, app.wide().apply { bottomMargin = dp(10) })
 
         alarm.addView(power.view, app.wide())
         alarm.addView(again, app.wide())
@@ -130,11 +125,11 @@ class Today(app: MainActivity) : Page(app) {
         for ((name, item) in app.schedule.quick) quick.addView(app.column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             contentDescription = "$name 바로 열기"
-            addView(app.tile(Icons.of(item.icon), item.color, size = 46))
-            addView(app.fixed(name, 13f, app.getColor(R.color.text), 600), app.params(top = 7))
+            addView(app.tile(Icons.of(item.icon), item.color, size = 40))
+            addView(app.fixed(name, 12f, app.getColor(R.color.text), 600), app.params(top = 7))
             press(0.92f) { app.openNow(item) }
-        }, LinearLayout.LayoutParams(dp(58), WRAP_CONTENT))
-        quickCard.visibility = if (quick.childCount == 0) View.GONE else View.VISIBLE
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        quick.visibility = if (quick.childCount == 0) View.GONE else View.VISIBLE
     }
 
     /** 다음 알람과 모든 알람 스위치. 모두 꺼 두면 카드가 검게 바뀌어서 잊지 않게 해요 */

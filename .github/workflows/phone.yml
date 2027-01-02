@@ -110,9 +110,47 @@ jobs:
           name: shots-${{ matrix.api }}-${{ matrix.part }}
           path: shots
 
+  # 구글 보안 검사는 처음 보는 앱이면 폰 주인에게 「앱 스캔」과 「설치」를 누르게 해요. 올리기 전에 먼저 스캔을 받아 둬요
+  scan:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: school-alarm-phone
+          path: out
+      - name: 올릴 앱을 스캔용 자리에, 지금 쓰는 앱은 받기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view phone-scan >/dev/null 2>&1 || gh release create phone-scan --prerelease --title "스캔용" --notes "올릴 앱을 구글 보안 검사에 먼저 보여 주는 자리예요. 앱은 phone-latest에서 받으세요."
+          gh release upload phone-scan out/school-alarm-phone.apk out/version.json --clobber
+          curl -fsSL -o old.apk "https://github.com/${{ github.repository }}/releases/download/phone-latest/school-alarm-phone.apk"
+      - name: KVM 켜기
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 .github/scripts/phone_scan.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-scan
+          path: shots
+
   # 시험을 다 통과한 앱만 올려요. 폰에 깔린 앱이 이걸 받아서 스스로 바뀌어요
   publish:
-    needs: ring
+    needs: [ring, scan]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
