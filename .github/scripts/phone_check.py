@@ -489,7 +489,8 @@ def galaxy():
         tap("오늘 체중 넣기")
         tap("체지방률")
         shot(f"2b_갤럭시_{name}_체중넣기")
-        check(f"체중 창이 다 보임 ({name})", all(t in texts() for t in ["체지방률은 몇 %예요?", "골격근량", "저장"]), texts())
+        seen = texts()
+        check(f"체중 창이 다 보임 ({name})", all(t in seen for t in ["체지방률은 몇 %예요?", "지난번은 12월 15일 20.4%", "골격근량", "저장"]), seen)
         back()
 
 
@@ -554,10 +555,10 @@ def start():
     # 아침에 체중 넣기
     sh("input keyevent KEYCODE_HOME")
     sh("input keyevent KEYCODE_SLEEP")
-    set_time("2026-12-29 07:05:20")
+    set_time("2026-12-29 07:04:30")  # 5분 안에 지나간 알람이라야 바로 울려요
     check("기상을 끔", until(lambda: ringing() and "AlarmActivity" in top(), 60) and tap("일어났어요") and not ringing(), top())
     open_app()
-    check("체중 잴 시간에는 체중 넣기", "체중 재기 시간이에요" in texts() and "체중 넣기" in texts(), texts())
+    check("체중 잴 시간에는 체중 넣기", until(lambda: "체중 재기 시간이에요" in texts(), 60) and "체중 넣기" in texts(), texts())
     seen = texts() if tap("체중 넣기") else []
     check("체중 창", all(t in seen for t in ["오늘 몇 kg예요?", "70.0kg", "체지방률", "골격근량", "저장"]), seen)
     shot("96_체중넣기")

@@ -99,7 +99,7 @@ class WeightPage(app: MainActivity) : Page(app) {
         }, app.wide(top = 20, side = 8))
         body.addView(card, app.wide())
 
-        val more = listOfNotNull(line("체지방률", "%", w.last { it.fat }), line("골격근량", "kg", w.last { it.muscle }))
+        val more = listOfNotNull(line("체지방률", "%", "%p", w.last { it.fat }), line("골격근량", "kg", "kg", w.last { it.muscle }))
         if (more.isNotEmpty()) body.addView(app.card().apply { for (one in more) addView(one) }, app.wide(top = 10))
 
         if (!Store.moved(app)) body.addView(app.card().apply {
@@ -110,12 +110,12 @@ class WeightPage(app: MainActivity) : Page(app) {
         body.addView(app.memo("이 폰에만 저장돼요").apply { gravity = Gravity.CENTER }, app.wide(top = 24))
     }
 
-    private fun line(name: String, unit: String, last: Pair<Double, Double?>?): View? {
+    private fun line(name: String, unit: String, gapUnit: String, last: Pair<Double, Double?>?): View? {
         val (now, gap) = last ?: return null
         val memo = when {
             gap == null -> null
             one(abs(gap)) == "0.0" -> "처음과 같아요"
-            else -> "처음보다 ${one(abs(gap))}$unit ${if (gap < 0) "줄었어요" else "늘었어요"}"
+            else -> "처음보다 ${one(abs(gap))}$gapUnit ${if (gap < 0) "줄었어요" else "늘었어요"}"
         }
         return app.row(null, app.name(name), memo?.let(app::memo), app.name("${one(now)}$unit"))
     }
@@ -143,7 +143,7 @@ class WeightChart(ctx: Context, private val w: Weights) : View(ctx) {
         val last = maxOf(end, first.plusDays(13)) // 며칠 안 됐을 때 점이 듬성듬성 벌어지지 않게
         val kg = w.all.values.map { it.kg }
         val low = floor(kg.min() - 0.5).toInt()
-        val high = max(low + 2, ceil(kg.max() + 0.5).toInt())
+        val high = max(low + 2, ceil(kg.max() + 0.5).toInt()).let { if ((it - low) % 2 == 0) it else it + 1 } // 눈금 셋의 간격이 같게
         val left = 34 * unit
         val right = width - 6 * unit
         val top = 8 * unit
@@ -173,7 +173,7 @@ class WeightChart(ctx: Context, private val w: Weights) : View(ctx) {
 
 /** 오늘 잰 체중을 돌려서 넣는 창. 지난번 숫자에서 시작해요. 체지방률과 골격근량은 잰 날만 넣어요 */
 class WeightSheet(app: MainActivity) : Sheet(app) {
-    private class Part(val name: String, val ask: String, val unit: String, val range: IntRange, var tenths: Int, val of: (Body) -> Double?) {
+    private class Part(val name: String, val ask: String, val hint: String, val unit: String, val range: IntRange, var tenths: Int, val of: (Body) -> Double?) {
         var filled = false // 저장할 숫자가 있는지
         val text get() = one(tenths / 10.0) + unit
     }
@@ -181,12 +181,13 @@ class WeightSheet(app: MainActivity) : Sheet(app) {
     private val today = LocalDate.now()
     private val saved = Store.weights(app)
     private val parts = listOf(
-        Part("체중", "오늘 몇 kg예요?", "kg", 30..199, 700) { it.kg },
-        Part("체지방률", "체지방률은 몇 %예요?", "%", 3..60, 200) { it.fat },
-        Part("골격근량", "골격근량은 몇 kg예요?", "kg", 10..80, 300) { it.muscle },
+        Part("체중", "오늘 몇 kg예요?", "아침에 화장실 다녀와서 재면 가장 정확해요", "kg", 30..199, 700) { it.kg },
+        Part("체지방률", "체지방률은 몇 %예요?", "잰 날에만 넣으면 돼요", "%", 3..60, 200) { it.fat },
+        Part("골격근량", "골격근량은 몇 kg예요?", "잰 날에만 넣으면 돼요", "kg", 10..80, 300) { it.muscle },
     )
     private var at = parts[0]
     private val title = app.label("", 22f, weight = 700).apply { letterSpacing = -0.02f }
+    private val memo = app.label("", 15f, app.getColor(R.color.muted))
     private val tabs = LinearLayout(app)
     private val space = FrameLayout(app)
 
@@ -195,10 +196,8 @@ class WeightSheet(app: MainActivity) : Sheet(app) {
             saved.last(part.of)?.let { part.tenths = (it.first * 10).roundToInt() }
             part.filled = part === at || saved.all[today]?.let(part.of) != null
         }
-        val before = saved.days.lastOrNull { it < today }
-        val memo = if (before == null) "아침에 화장실 다녀와서 재면 가장 정확해요" else "지난번은 ${shortDate(before)} ${one(saved.all.getValue(before).kg)}kg"
         body.addView(title, app.wide(top = 4, side = 12))
-        body.addView(app.label(memo, 15f, app.getColor(R.color.muted)), app.wide(top = 5, side = 12))
+        body.addView(memo, app.wide(top = 5, side = 12))
         body.addView(tabs, app.wide(top = 16, side = 8))
         body.addView(space, app.wide(top = 6))
         body.addView(app.cta("저장") { save() }, app.wide(top = 8, side = 8))
@@ -208,6 +207,8 @@ class WeightSheet(app: MainActivity) : Sheet(app) {
     private fun draw() {
         val part = at
         title.text = part.ask
+        val before = saved.days.lastOrNull { it < today && part.of(saved.all.getValue(it)) != null }
+        memo.text = if (before == null) part.hint else "지난번은 ${shortDate(before)} ${one(part.of(saved.all.getValue(before))!!)}${part.unit}"
         drawTabs()
         val whole = wheel(part.range.map { "$it" }, part.tenths / 10 - part.range.first, wrap = false)
         val tenth = wheel(List(10) { "$it" }, part.tenths % 10)
