@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-02 22:10",
+  "updated": "2027-01-02 23:30",
   "title": "겨울방학",
   "from": "2026-12-26",
   "until": "2027-02-28",
@@ -20,7 +20,7 @@
     { "name": "일본어", "item": "일본어" },
     { "name": "영어", "item": "영어" },
     { "name": "말씀", "item": "말씀 통독" },
-    { "name": "블로그", "item": "블로그" },
+    { "name": "블로그", "item": "블로그 올리기" },
     { "name": "주식", "item": "주식 공부" },
     { "name": "일기", "item": "일기 쓰기" }
   ],
@@ -34,10 +34,11 @@
     { "name": "점심", "icon": "그릇", "color": "한낮", "note": "아니면 12:30", "days": "월화수목금", "start": "11:30", "end": "12:30", "or": "12:30", "ask": "11:00", "ring": "none", "work": true },
     { "name": "일본어", "icon": "히라가나", "color": "노을", "note": "퇴근길", "days": "월화수목금", "start": "18:10", "end": "19:20", "ring": "none", "work": true, "open": "NHK 일본어 강의", "link": "https://www3.nhk.or.jp/nhkworld/lesson/ko/lessons/" },
     { "name": "헬스장", "icon": "역기", "color": "저녁", "note": "퇴근길에 바로", "days": "월수금", "start": "19:30", "end": "20:40", "ring": "none", "work": true, "open": "루틴", "link": "https://korassaultrifle.github.io/routine/" },
-    { "name": "블로그", "icon": "연필", "color": "저녁", "days": "화", "start": "20:10", "end": "21:10", "ring": "none", "work": true, "open": "네이버 블로그", "link": "https://m.blog.naver.com/", "apps": ["com.nhn.android.blog"] },
     { "name": "주식 공부", "icon": "그래프", "color": "저녁", "days": "목", "start": "20:10", "end": "21:10", "ring": "none", "work": true, "open": "투자 강의", "link": "https://www.youtube.com/@kcie01/playlists" },
     { "name": "저녁", "icon": "그릇", "color": "저녁", "note": "집에 오자마자", "days": "화목", "start": "19:30", "end": "20:00", "ring": "none", "work": true },
     { "name": "저녁", "icon": "그릇", "color": "늦은저녁", "note": "밥이랑 고기나 두부", "days": "월수금", "start": "21:00", "end": "21:30", "ring": "none", "work": true },
+    { "name": "블로그 올리기", "icon": "연필", "color": "저녁", "note": "자동으로 만든 3편", "days": "화목", "start": "20:00", "end": "20:10", "ring": "none", "work": true, "open": "네이버 블로그", "link": "https://m.blog.naver.com/", "apps": ["com.nhn.android.blog"] },
+    { "name": "블로그 올리기", "icon": "연필", "color": "늦은저녁", "note": "자동으로 만든 3편", "days": "월수금", "start": "21:30", "end": "21:40", "ring": "none", "work": true, "open": "네이버 블로그", "link": "https://m.blog.naver.com/", "apps": ["com.nhn.android.blog"] },
     { "name": "점심 싸기", "icon": "달걀", "color": "늦은저녁", "note": "운동 가방, 간식도 같이", "days": "일화목", "start": "22:00", "end": "22:10", "ring": "none", "eve": true, "skip": ["2026-12-31", "2027-02-07", "2027-02-28"] },
     { "name": "점심 싸기", "icon": "달걀", "color": "늦은저녁", "note": "주먹밥 2개, 계란 2개", "days": "월수", "start": "22:00", "end": "22:10", "ring": "none", "eve": true, "skip": ["2027-02-08"] },
     { "name": "일기 쓰기", "icon": "공책", "color": "밤", "note": "10분", "days": "월화수목금", "start": "22:20", "end": "22:30", "ring": "none", "work": true, "open": "삼성 노트", "apps": ["com.samsung.android.app.notes"] },
@@ -47,6 +48,7 @@
 
     { "name": "기상", "icon": "해", "color": "오전", "note": "씻고 바로 교회로", "days": "일", "start": "10:00", "end": "10:30", "ring": "loud", "button": "일어났어요" },
     { "name": "교회", "icon": "교회", "color": "한낮", "days": "일", "start": "10:30", "end": "15:00", "ring": "none" },
-    { "name": "달리기 5km", "icon": "달리기", "color": "해질녘", "note": "천천히", "days": "일", "start": "16:00", "end": "16:40", "ring": "none", "open": "루틴", "link": "https://korassaultrifle.github.io/routine/" }
+    { "name": "달리기 5km", "icon": "달리기", "color": "해질녘", "note": "천천히", "days": "일", "start": "16:00", "end": "16:40", "ring": "none", "open": "루틴", "link": "https://korassaultrifle.github.io/routine/" },
+    { "name": "블로그 올리기", "icon": "연필", "color": "저녁", "note": "자동으로 만든 3편", "days": "토일", "start": "20:00", "end": "20:10", "ring": "none", "open": "네이버 블로그", "link": "https://m.blog.naver.com/", "apps": ["com.nhn.android.blog"] }
   ]
 }
