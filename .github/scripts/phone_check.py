@@ -547,7 +547,8 @@ def start():
     awake()
     sh("cmd statusbar expand-notifications")
     wait(3)
-    check("알림을 누르면 루틴이 열림", tap("헬스장") and until(lambda: not mine() and "Launcher" not in top(), 20), top())
+    # 제목이 짧으면 앱 아이콘 옆이라 폰이 누른 걸로 안 쳐요. 본문을 눌러요
+    check("알림을 누르면 루틴이 열림", tap("퇴근길에 바로") and until(lambda: not mine() and "Launcher" not in top(), 20), top())
     wait(5)
     shot("95_열린루틴")
     sh("cmd statusbar collapse")
