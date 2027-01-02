@@ -391,11 +391,12 @@ class ScheduleTest {
         assertEquals(10, all("2026-12-30").count { it.name != "점심 싸기" })
 
         // 누르면 바로 열리는 것
-        val opens = real.itemsOn(LocalDate.parse("2027-01-04")) + real.itemsOn(LocalDate.parse("2027-01-09")) + real.itemsOn(LocalDate.parse("2027-01-10"))
-        fun open(name: String) = opens.first { it.name == name }.run { opens to link }
-        assertEquals("NHK 일본어 강의", open("일본어").first)
-        for (name in listOf("집 근력 운동", "자전거 15km", "달리기 5km")) assertEquals("루틴" to "https://korassaultrifle.github.io/routine/", open(name))
-        assertTrue(opens.first { it.name == "말씀 통독" }.apps.size > 3)
-        assertTrue(opens.first { it.name == "체중 재기" }.link.endsWith(WEIGHT))
+        val week = listOf("2027-01-04", "2027-01-09", "2027-01-10").flatMap(::all)
+        fun item(name: String) = week.first { it.name == name }
+        assertEquals("NHK 일본어 강의", item("일본어").opens)
+        for (name in listOf("집 근력 운동", "자전거 15km", "달리기 5km"))
+            assertEquals("루틴 https://korassaultrifle.github.io/routine/", "${item(name).opens} ${item(name).link}")
+        assertTrue(item("말씀 통독").apps.size > 3)
+        assertTrue(item("체중 재기").link.endsWith(WEIGHT))
     }
 }
