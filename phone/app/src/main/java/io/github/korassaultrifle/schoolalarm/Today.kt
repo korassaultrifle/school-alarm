@@ -12,7 +12,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.TextStyle
 
-/** 「오늘」 탭: 지금 할 일, 다음 알람, 고른 날의 일정 */
+/** 「오늘」 탭: 지금 할 일과 바로 시작하는 단추, 다음 알람, 고른 날의 일정 */
 class Today(app: MainActivity) : Page(app) {
     private var day: LocalDate = LocalDate.now() // 고른 날
     private var showPast = false // 지난 일정을 펼쳤는지
@@ -20,6 +20,7 @@ class Today(app: MainActivity) : Page(app) {
     private val now = app.heading().apply { textSize = 26f; setPadding(dp(12), dp(24), dp(12), 0) }
     private val next = app.label("", 16f, app.getColor(R.color.muted))
     private val ask = app.column()
+    private val start = app.column()
     private val setup = app.column()
 
     private val alarm = app.card()
@@ -40,6 +41,7 @@ class Today(app: MainActivity) : Page(app) {
         body.addView(now, app.wide())
         body.addView(next, app.wide(top = 6, side = 12).apply { bottomMargin = dp(20) })
         body.addView(ask, app.wide())
+        body.addView(start, app.wide())
         body.addView(setup, app.wide())
 
         alarm.addView(power.view, app.wide())
@@ -75,7 +77,9 @@ class Today(app: MainActivity) : Page(app) {
         val switches = Store.switches(app)
 
         app.schedule.nowAndNext(time, daysOff).let { (title, text) -> now.text = title; next.text = text }
-        drawAsk(app.schedule.toPick(time, daysOff), today, switches)
+        val asking = app.schedule.toPick(time, daysOff)
+        drawAsk(asking, today, switches)
+        drawStart(if (asking == null) Open.now(app, app.schedule.live(time, daysOff)) else null)
         setup.removeAllViews()
         val todo = listOfNotNull(app.setup.card(), Update.card(app)).ifEmpty { listOfNotNull(Widget.card(app)) }
         for (card in todo) setup.addView(card, app.wide().apply { bottomMargin = dp(10) })
@@ -99,6 +103,12 @@ class Today(app: MainActivity) : Page(app) {
             Alarms.pick(app, today, minute)
             app.redraw()
         }, app.wide().apply { bottomMargin = dp(18) })
+    }
+
+    /** 지금 할 일을 바로 시작하는 단추. "NHK 일본어 강의 열기" */
+    private fun drawStart(target: Open.Target?) {
+        start.removeAllViews()
+        if (target != null) start.addView(app.cta(target.button) { app.openLink(target.link) }, app.wide().apply { bottomMargin = dp(18) })
     }
 
     /** 다음 알람과 모든 알람 스위치. 모두 꺼 두면 카드가 검게 바뀌어서 잊지 않게 해요 */

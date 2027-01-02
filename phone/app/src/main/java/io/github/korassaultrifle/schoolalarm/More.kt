@@ -6,7 +6,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** 「전체」 탭: 체중 기록, 알람 시험, 새로고침, 위젯 놓기, 폰 설정 */
+/** 「전체」 탭: 알람 시험, 새로고침, 위젯 놓기, 폰 설정 */
 class More(app: MainActivity) : Page(app) {
     override fun draw() {
         body.removeAllViews()
@@ -15,9 +15,6 @@ class More(app: MainActivity) : Page(app) {
         val grey = app.getColor(R.color.back)
         val ink = app.getColor(R.color.soft)
         val tools = app.card()
-        tools.addView(app.row(app.tile(R.drawable.ic_scale, grey, ink), app.name("체중 기록"), app.memo("크롬에서 열려요"), app.chip("열기")).apply {
-            pressRow { app.openLink(WEIGHT) }
-        })
         tools.addView(app.row(app.tile(R.drawable.ic_bell, grey, ink), app.name("미리 울려 보기"), app.memo("10초 뒤에 울려요"), app.chip("울리기")).apply {
             pressRow {
                 Alarms.ringLater(app, AlarmEvent(LocalDateTime.now(), "알람 시험", "이렇게 울려요"), 10)
@@ -38,9 +35,5 @@ class More(app: MainActivity) : Page(app) {
 
         val made = LocalDateTime.ofInstant(Instant.ofEpochSecond(Update.mine(app) * 60), ZoneId.systemDefault())
         body.addView(app.memo("${shortDate(made.toLocalDate())} ${hhmm(made)}에 만든 앱이에요\n시간표는 ${shortDate(app.schedule.until)}까지 있어요").apply { gravity = Gravity.CENTER }, app.wide(top = 24))
-    }
-
-    private companion object {
-        const val WEIGHT = "https://korassaultrifle.github.io/school-alarm/#weight"
     }
 }

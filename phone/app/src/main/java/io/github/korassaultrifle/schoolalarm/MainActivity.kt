@@ -1,11 +1,9 @@
 package io.github.korassaultrifle.schoolalarm
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -23,7 +21,7 @@ import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import java.time.LocalDate
 
-/** 앱의 첫 화면. 아래 탭으로 「오늘」, 「알람」, 「전체」를 오가요 */
+/** 앱의 첫 화면. 아래 탭으로 「오늘」, 「알람」, 「체중」, 「전체」를 오가요 */
 class MainActivity : Screen() {
     private val tick = Handler(Looper.getMainLooper())
     private lateinit var today: Today
@@ -43,7 +41,7 @@ class MainActivity : Screen() {
         Alarms.channels(this)
         schedule = Store.load(this)
         today = Today(this)
-        pages = listOf(today, AlarmList(this), More(this))
+        pages = listOf(today, AlarmList(this), WeightPage(this), More(this))
         tabs = TabBar(this, ::pick)
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(getColor(R.color.back))
@@ -86,7 +84,10 @@ class MainActivity : Screen() {
     override fun onRestart() {
         super.onRestart()
         today.reset()
-        if (SystemClock.elapsedRealtime() - leftAt > 5 * 60_000) go(0)
+        if (SystemClock.elapsedRealtime() - leftAt > 5 * 60_000) {
+            sheet?.dismiss()
+            go(0)
+        }
     }
 
     override fun onResume() {
@@ -174,6 +175,9 @@ class MainActivity : Screen() {
         }
     }
 
+    /** 「체중」 탭으로 */
+    fun showWeight() = go(pages.indexOfFirst { it is WeightPage })
+
     private fun go(to: Int) {
         at = to
         pages.forEachIndexed { i, page -> page.view.visibility = if (i == to) View.VISIBLE else View.GONE }
@@ -197,25 +201,30 @@ class MainActivity : Screen() {
         next.show()
     }
 
-    /** 알림을 눌러서 열었을 때 */
+    /** 알림이나 위젯의 단추를 눌러서 열었을 때, 크롬에서 체중 기록을 넘겨줬을 때 */
     private fun openFrom(intent: Intent) {
-        val link = intent.getStringExtra("link").orEmpty()
-        intent.removeExtra("link")
-        if (link.isNotEmpty()) openLink(link)
+        val item = schedule.find(intent.getStringExtra("key").orEmpty())
+        val data = intent.data
+        intent.removeExtra("key")
+        intent.data = null
+        if (item != null || data != null) sheet?.dismiss()
+        when {
+            item != null -> Open.of(this, item)?.let { openLink(it.link) }
+            data != null && data.isHierarchical && data.scheme == "haru" -> bring(Weights.read(data.getQueryParameter("d").orEmpty()))
+        }
     }
 
-    /** 체중 기록은 크롬에 저장돼 있어서 크롬으로 먼저 열어요 */
+    private fun bring(more: Weights) {
+        if (more.days.isNotEmpty()) return open(MoveSheet(this, more))
+        Store.setMoved(this)
+        showWeight()
+        say("크롬에는 기록이 없어요")
+    }
+
+    /** 일정의 강의나 앱을 바로 열어요. 체중은 앱 안에서 넣어요 */
     fun openLink(link: String) {
-        val view = Intent(Intent.ACTION_VIEW, Uri.parse(link))
-        try {
-            startActivity(Intent(view).setPackage("com.android.chrome"))
-        } catch (_: ActivityNotFoundException) {
-            try {
-                startActivity(view)
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(this, "열 수 있는 브라우저가 없어요", Toast.LENGTH_LONG).show()
-            }
-        }
+        if (link == WEIGHT) open(WeightSheet(this))
+        else if (!Open.go(this, link)) say("열 수 있는 앱이 없어요")
     }
 }
 
@@ -223,7 +232,7 @@ class MainActivity : Screen() {
 class TabBar(ctx: Context, onPick: (Int) -> Unit) : LinearLayout(ctx) {
     private class Tab(val box: View, val icon: ImageView, val name: TextView)
 
-    private val tabs = listOf(R.drawable.ic_calendar to "오늘", R.drawable.ic_bell to "알람", R.drawable.ic_menu to "전체").mapIndexed { i, (picture, text) ->
+    private val tabs = listOf(R.drawable.ic_calendar to "오늘", R.drawable.ic_bell to "알람", R.drawable.ic_scale to "체중", R.drawable.ic_menu to "전체").mapIndexed { i, (picture, text) ->
         val icon = ImageView(ctx).apply { setImageResource(picture) }
         val name = ctx.fixed(text, 11f, INK, 600)
         val box = ctx.column().apply {

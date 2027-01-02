@@ -41,6 +41,7 @@ h1, h2, p, figure { margin: 0; }
 h1 { padding: 20px 12px 16px; font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
 h1.big { padding: 24px 12px 0; font-size: 26px; }
 .next { padding: 4px 12px 20px; font-size: 16px; color: var(--muted); }
+#start { margin: 0 0 18px; }
 h2 { font-size: 19px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
 button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
@@ -56,7 +57,9 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 .days [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
 .days [aria-pressed="true"] b { background: var(--ink); color: #fff; }
 
-.row { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 12px; }
+.row { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 12px; color: inherit; text-decoration: none; }
+a.row { transition: transform .15s; }
+a.row:active { transform: scale(.98); }
 .tile { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; }
 .what { flex: 1; min-width: 0; }
 .what b, .when b { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--text); }
@@ -108,6 +111,7 @@ nav svg.i { width: 24px; height: 24px; }
   .bar::after { content: ""; position: absolute; top: 14px; left: 50%; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: var(--ink); }
   main { height: 100%; max-width: none; padding-top: 44px; overflow-y: auto; scrollbar-width: none; }
   nav { position: absolute; bottom: 20px; }
+  #get { display: none; } /* 컴퓨터에는 폰 앱을 못 깔아요 */
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -119,11 +123,12 @@ nav svg.i { width: 24px; height: 24px; }
   <div id="today">
     <h1 class="big" id="now">불러오는 중이에요</h1>
     <p class="next" id="next"></p>
+    <a class="go" id="start" target="_blank" rel="noopener" hidden></a>
     <section class="card plan">
       <div class="days" id="days"></div>
       <div id="list"></div>
     </section>
-    <section class="card">
+    <section class="card" id="get">
       <h2>폰 앱</h2>
       <p class="about">종이 붙은 일정은 앱이 알람으로 울려요. 내려받은 파일을 눌러 설치하고, 앱을 한 번 열어 알림을 허용해 주세요. 그다음부터는 앱이 스스로 새 버전으로 바뀌어요.</p>
       <a class="go" href="https://github.com/korassaultrifle/school-alarm/releases/download/phone-latest/school-alarm-phone.apk">앱 내려받기</a>
@@ -148,8 +153,17 @@ nav svg.i { width: 24px; height: 24px; }
       <p id="note"></p>
     </section>
   </div>
+
+  <div id="move" hidden>
+    <h1>체중 기록 옮기기</h1>
+    <section class="card">
+      <h2 id="moveTitle"></h2>
+      <p class="about" id="moveText"></p>
+      <a class="go" id="moveGo"></a>
+    </section>
+  </div>
 </main>
-<nav>
+<nav id="nav">
   <a href="#today" id="tabToday"></a>
   <a href="#weight" id="tabBody"></a>
 </nav>
@@ -191,7 +205,7 @@ const isLive = (it, nowM) => !it.or && nowM >= mins(it.start) && nowM < mins(it.
 /** 맨 위에 적는 말: 지금 뭐 할 시간인지, 다음은 뭔지. 폰 앱의 nowAndNext와 같아요 */
 function nowAndNext(now) {
   const nowM = now.getHours() * 60 + now.getMinutes(), items = itemsOn(now), holiday = (S.holidays || {})[iso(now)];
-  const live = items.filter(it => isLive(it, nowM)).pop(); // 겹치면 나중에 시작한 것
+  const live = liveAt(items, nowM);
   const next = items.find(it => mins(it.start) > nowM);
   if (next && next === items[0]) return [`오늘은 ${next.start}에 시작해요`, `첫 일정은 ${isA(next.name)}`];
   const title = live ? `${live.name} 시간이에요` : !items.length ? (holiday ? isA(holiday) : "오늘은 쉬는 날이에요") : next ? "쉬는 시간이에요" : "오늘 일정이 끝났어요";
@@ -208,6 +222,10 @@ function remaining(left) {
   const d = Math.floor(left / 1440), h = Math.floor(left / 60) % 24, m = left % 60;
   return (d ? [[d, "일"], [h, "시간"]] : [[h, "시간"], [m, "분"]]).filter(([n]) => n).map(([n, u]) => n + u).join(" ") + " 뒤";
 }
+
+/** 누르면 열 주소. 체중은 폰 앱에서 적어요 */
+const linkOf = it => it && it.link && !it.link.endsWith("#weight") ? it.link : "";
+const liveAt = (items, nowM) => items.filter(it => isLive(it, nowM)).pop(); // 겹치면 나중에 시작한 것
 
 const colorOf = it => (S.colors || {})[it.color] || "#dbe8f0";
 /** 색 위의 아이콘 색: 흰색이 잘 보이면 흰색, 아니면 검정 */
@@ -249,15 +267,16 @@ const memoOf = it => it.note || (it.ring === "none" ? `${it.end}까지` : it.rin
 /** nowM은 지금 시각(분). 오늘이 아니면 -1 */
 function rowsHtml(items, nowM) {
   const past = items.filter(it => nowM >= lastEnd(it));
-  const live = items.filter(it => isLive(it, nowM)).pop(); // 겹치면 나중에 시작한 것
+  const live = liveAt(items, nowM);
   const soon = nowM < 0 ? null : items.find(it => mins(it.start) > nowM);
   const row = it => {
     const memo = memoOf(it), color = colorOf(it);
     const state = it === live ? "지금" : it === soon ? remaining(mins(it.start) - nowM) : "";
-    return `<div class="row${past.includes(it) ? " old" : ""}">
+    const link = linkOf(it), tag = link ? "a" : "div";
+    return `<${tag} class="row${past.includes(it) ? " old" : ""}"${link ? ` href="${esc(link)}" target="_blank" rel="noopener"` : ""}>
       <span class="tile" style="background:${color};color:${inkOn(color)}">${icon(it.icon)}</span>
       <span class="what"><b>${esc(it.name)}</b>${memo ? `<small>${esc(memo)}</small>` : ""}</span>
-      <span class="when"><b>${it.ring === "none" ? "" : icon("종")}${it.start}</b>${state ? `<small>${state}</small>` : ""}</span></div>`;
+      <span class="when"><b>${it.ring === "none" ? "" : icon("종")}${it.start}</b>${state ? `<small>${state}</small>` : ""}</span></${tag}>`;
   };
   return (past.length ? `<button type="button" class="fold">${open ? "지난 일정 접기" : `지난 일정 ${past.length}개 보기`}</button>` : "")
     + (open ? items : items.filter(it => !past.includes(it))).map(row).join("");
@@ -268,6 +287,9 @@ function drawSchedule() {
   const now = new Date(), today = iso(now), nowM = now.getHours() * 60 + now.getMinutes();
 
   [$("now").textContent, $("next").textContent] = nowAndNext(now);
+  const live = liveAt(itemsOn(now), nowM), start = linkOf(live); // 지금 할 일을 바로 시작하는 단추
+  $("start").hidden = !start;
+  if (start) { $("start").href = start; $("start").textContent = `${live.open || "링크"} 열기`; }
 
   if (picked && picked < today) picked = null;
   const day = picked || today;
@@ -292,20 +314,20 @@ $("list").addEventListener("click", e => {
   if (e.target.closest(".fold")) { open = !open; drawSchedule(); }
 });
 
-// ── 아래 탭. 폰 앱의 「체중 기록」은 #weight로 열려요
+// ── 아래 탭. 체중은 이제 폰 앱에서 적어서, 이 브라우저에 적어 둔 게 있거나 예전 앱이 #weight로 열었을 때만 보여요
 $("tabToday").innerHTML = icon("달력") + "오늘";
 $("tabBody").innerHTML = icon("체중계") + "체중";
 function showTab() {
-  const weight = location.hash === "#weight";
-  $("today").hidden = weight;
-  $("body").hidden = !weight;
+  const at = { "#weight": "body", "#move": "move" }[location.hash] || "today", weight = at === "body";
+  for (const id of ["today", "body", "move"]) $(id).hidden = id !== at;
+  $("nav").hidden = at === "move" || (!weight && !Object.keys(loadW()).length);
+  if (at === "move") drawMove();
   $("tabToday").ariaCurrent = weight ? null : "page";
   $("tabBody").ariaCurrent = weight ? "page" : null;
   scrollTo(0, 0);
   $("main").scrollTo(0, 0);
 }
 addEventListener("hashchange", showTab);
-showTab();
 
 // ── 체중 기록 (이 폰 브라우저에만 저장). 맨 처음 기록과 견줘요
 const DAY = 864e5;
@@ -387,6 +409,29 @@ $("form").addEventListener("submit", e => {
   drawWeight();
 });
 
+// ── 체중 기록을 폰 앱으로 옮기기(#move). 여기서 적은 것과, 같은 브라우저에 있는 루틴 앱의 체중과 인바디를 모아요.
+//    앱을 여는 주소에 실어서 폰 안에서만 오가요. 인터넷으로는 안 나가요
+function drawMove() {
+  const all = {};
+  const put = (d, kg, fat, muscle) => {
+    if (!/^\d{4}-\d\d-\d\d$/.test(d) || !(kg >= 30 && kg <= 200)) return;
+    const old = all[d] || {};
+    all[d] = { kg, fat: fat || old.fat, muscle: muscle || old.muscle };
+  };
+  let cut = {};
+  try { cut = JSON.parse(store.get("routine.v2") || "{}").cut || {}; } catch {}
+  for (const x of cut.weights || []) put(x.d, +x.w);
+  for (const x of cut.inbody || []) put(x.d, +x.w, +x.pbf, +x.smm);
+  const routine = Object.keys(all).length, w = loadW();
+  for (const d in w) put(d, w[d].kg, w[d].fat, w[d].muscle);
+
+  const days = Object.keys(all).sort(), text = days.map(d => [d, all[d].kg, all[d].fat || "", all[d].muscle || ""].join()).join(";");
+  $("moveTitle").textContent = days.length ? `기록 ${days.length}개를 찾았어요` : "이 브라우저에는 기록이 없어요";
+  $("moveText").textContent = !days.length ? "앱에서 새로 적으면 돼요" : routine ? "루틴에 적은 체중과 인바디도 같이 옮겨요" : "누르면 하루 알리미 앱이 열려요";
+  $("moveGo").textContent = days.length ? "앱으로 옮기기" : "앱으로 돌아가기";
+  $("moveGo").href = `intent://weights?d=${encodeURIComponent(text)}#Intent;scheme=haru;package=io.github.korassaultrifle.schoolalarm;end`;
+}
+
 // 컴퓨터에서 이 파일을 바로 누르면(file:) 옆에 있는 시간표를 읽지 못해서, 올려 둔 것을 읽어요
 const HOME = location.protocol === "file:" ? "https://korassaultrifle.github.io/school-alarm/" : "";
 
@@ -412,6 +457,7 @@ addEventListener("resize", fit);
 fit();
 tick();
 
+showTab();
 drawWeight();
 loadSchedule();
 let minute = new Date().getMinutes();

@@ -54,14 +54,22 @@ class Widget : AppWidgetProvider() {
         private fun draw(ctx: Context, schedule: Schedule, daysOff: Set<LocalDate>, now: LocalDateTime, height: Int): RemoteViews {
             val view = RemoteViews(ctx.packageName, R.layout.widget)
             val asking = schedule.toPick(now, daysOff)
+            val live = if (asking == null) schedule.live(now, daysOff) else null
+            val target = Open.now(ctx, live) // 지금 할 일을 바로 시작하는 단추
             val (title, next) = schedule.nowAndNext(now, daysOff)
-            val room = if (height < 110) 0 else (height - if (asking == null) 52 else 74) / 39 // 남은 일정이 몇 줄 들어가는지
+            val top = if (asking != null) 74 else if (target != null) 64 else 52
+            val room = if (height < 110) 0 else (height - top) / 39 // 남은 일정이 몇 줄 들어가는지
             val rows = schedule.later(now, daysOff).filter { it.key != asking?.key }.take(room.coerceIn(0, 6))
             view.setTextViewText(R.id.now, asking?.let { Alarms.together(it.askText) } ?: title)
             view.setTextViewText(R.id.next, next)
             view.setViewVisibility(R.id.next, if (asking == null && rows.isEmpty()) View.VISIBLE else View.GONE)
-            for (id in listOf(R.id.first, R.id.second)) view.setViewVisibility(id, if (asking == null) View.GONE else View.VISIBLE)
+            view.setViewVisibility(R.id.first, if (asking == null && target == null) View.GONE else View.VISIBLE)
+            view.setViewVisibility(R.id.second, if (asking == null) View.GONE else View.VISIBLE)
             if (asking != null) Alarms.times(ctx, view, asking, now.toLocalDate())
+            else if (live != null && target != null) {
+                view.setTextViewText(R.id.first, if (target.link == WEIGHT) "넣기" else "열기")
+                view.setOnClickPendingIntent(R.id.first, Alarms.openApp(ctx, live.key, 5))
+            }
             view.removeAllViews(R.id.rows)
             for (one in rows) view.addView(R.id.rows, row(ctx, one))
             view.setOnClickPendingIntent(android.R.id.background, Alarms.openApp(ctx))

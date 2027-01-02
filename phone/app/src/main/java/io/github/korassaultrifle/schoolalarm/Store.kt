@@ -19,7 +19,7 @@ import java.time.LocalDateTime
 
 const val TAG = "HaruAlarm"
 
-/** 시간표와 쉬는 날. 폰이 밤에 재부팅돼도 잠금을 풀기 전에 읽을 수 있는 자리에 둬요 */
+/** 시간표와 쉬는 날. 폰이 밤에 재부팅돼도 잠금을 풀기 전에 읽을 수 있는 자리에 둬요. 체중만 잠금을 풀어야 읽히는 자리에 있어요 */
 object Store {
     private const val SCHEDULE_URL = "https://korassaultrifle.github.io/school-alarm/data/schedule.json"
     private const val FILE = "schedule.json"
@@ -106,6 +106,26 @@ object Store {
         val text = JSONArray(all.map { JSONObject().put("key", it.key).put("day", it.day?.toString()).put("from", it.from).put("to", it.to) })
         prefs(ctx).edit().putString("moves", text.toString()).apply()
     }
+
+    /** 일정을 누르면 열 앱. 앱에서 직접 고른 것만, 일정 이름으로 기억해요 */
+    fun opens(ctx: Context): Map<String, String> = runCatching {
+        val all = JSONObject(prefs(ctx).getString("opens", null) ?: "{}")
+        all.keys().asSequence().associateWith { all.getString(it) }
+    }.getOrDefault(emptyMap())
+
+    fun setOpen(ctx: Context, item: Item, app: String?) {
+        val all = opens(ctx).toMutableMap()
+        if (app == null) all.remove(item.name) else all[item.name] = app
+        prefs(ctx).edit().putString("opens", JSONObject(all.toMap()).toString()).apply()
+    }
+
+    private fun body(ctx: Context) = ctx.getSharedPreferences("body", Context.MODE_PRIVATE)
+    fun weights(ctx: Context): Weights = runCatching { Weights.parse(body(ctx).getString("weights", null) ?: "{}") }.getOrDefault(Weights())
+    fun setWeights(ctx: Context, w: Weights) = body(ctx).edit().putString("weights", w.toJson()).apply()
+
+    /** 크롬에 적어 둔 체중 기록을 가져왔는지 */
+    fun moved(ctx: Context): Boolean = body(ctx).getBoolean("moved", false)
+    fun setMoved(ctx: Context) = body(ctx).edit().putBoolean("moved", true).apply()
 
     fun switches(ctx: Context): Switches = prefs(ctx).run {
         if (getBoolean("allOff", false)) { // 예전 앱은 직접 켤 때까지 꺼 뒀어요. 낮이면 저녁까지만 꺼 두고, 아니면 바로 켜요

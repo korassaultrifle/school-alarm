@@ -181,7 +181,7 @@ object Update {
         }
         val tile = app.tile(R.drawable.ic_refresh, app.getColor(R.color.blueSoft), app.getColor(R.color.blue))
         val row = app.row(tile, app.name(title), app.memo(text), button?.let { app.chip(it, strong = true) })
-        if (button != null) row.pressRow { if (failed && allowed(app)) app.openLink(url(app, APK)) else go(app) }
+        if (button != null) row.pressRow { if (failed && allowed(app)) Open.browse(app, url(app, APK)) else go(app) }
         return app.card().apply { addView(row) }
     }
 

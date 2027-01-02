@@ -118,6 +118,18 @@ class ScheduleTest {
         assertTrue(!off.on(job, now) && job in s.alarms(mon, off.extra))
     }
 
+    @Test fun `누르면 바로 여는 것`() {
+        val s = small(""", { "name": "일본어", "days": "월", "start": "18:10", "end": "19:20", "ring": "none", "open": "강의", "link": "https://example.com/", "apps": ["a.b", "c.d"] }""")
+        val it = s.live(LocalDateTime.parse("2026-12-28T18:30"))!!
+        assertEquals("강의 https://example.com/ [a.b, c.d]", "${it.opens} ${it.link} ${it.apps}")
+        assertEquals(it, s.find(it.key))
+        assertNull(s.find(""))
+        assertNull(s.live(LocalDateTime.parse("2026-12-28T19:20")))
+        val bell = s.eventsAfter(LocalDateTime.parse("2026-12-28T12:00"), switches = Switches(extra = setOf(it.key))).single()
+        assertEquals(it.key, bell.key) // 알림을 누르면 이 일정의 것이 열려요
+        assertEquals("" to emptyList<String>(), s.itemsOn(LocalDate.parse("2026-12-28")).first().run { opens to apps })
+    }
+
     @Test fun `전날 밤 일정은 다음 날 출근할 때만`() {
         val s = small(""", { "name": "점심 싸기", "days": "일월화수목", "start": "22:00", "end": "22:10", "eve": true }""")
         fun has(d: String, vararg off: String) = s.itemsOn(LocalDate.parse(d), off.map { LocalDate.parse(it) }.toSet()).any { it.name == "점심 싸기" }
@@ -361,13 +373,13 @@ class ScheduleTest {
     }
 
     @Test fun `지금 시간표가 정한 대로인지`() {
-        if (!real.updated.startsWith("2026-12-30")) return // 시간표를 바꾸면 이 검사는 건너뛰어요
+        if (!real.updated.startsWith("2027-01-02")) return // 시간표를 바꾸면 이 검사는 건너뛰어요
         fun all(d: String) = real.itemsOn(LocalDate.parse(d))
         fun rings(d: String) = all(d).filter { it.ring != Ring.NONE }.map { "${hhmm(it.start)} ${it.name}" + if (it.ring == Ring.BUZZ) " 진동" else "" }
         var d = LocalDate.parse("2026-12-28")
         while (d <= real.until) {
             val s = d.toString()
-            assertEquals(s, real.worksOn(d.plusDays(1)), all(s).any { it.name == "점심 싸기" }) // 다음 날 출근할 때만
+            for (night in listOf("점심 싸기", "잘 준비")) assertEquals("$s $night", real.worksOn(d.plusDays(1)), all(s).any { it.name == night }) // 다음 날 출근할 때만
             // 기상과 출근만 울리고, 점심은 시각을 고르면 진동만, 나머지는 일정으로만
             assertEquals(s, when {
                 real.worksOn(d) -> listOf("07:00 기상", "07:30 출근 출발", "11:30 점심 진동")
@@ -377,5 +389,13 @@ class ScheduleTest {
             d = d.plusDays(1)
         }
         assertEquals(10, all("2026-12-30").count { it.name != "점심 싸기" })
+
+        // 누르면 바로 열리는 것
+        val opens = real.itemsOn(LocalDate.parse("2027-01-04")) + real.itemsOn(LocalDate.parse("2027-01-09")) + real.itemsOn(LocalDate.parse("2027-01-10"))
+        fun open(name: String) = opens.first { it.name == name }.run { opens to link }
+        assertEquals("NHK 일본어 강의", open("일본어").first)
+        for (name in listOf("집 근력 운동", "자전거 15km", "달리기 5km")) assertEquals("루틴" to "https://korassaultrifle.github.io/routine/", open(name))
+        assertTrue(opens.first { it.name == "말씀 통독" }.apps.size > 3)
+        assertTrue(opens.first { it.name == "체중 재기" }.link.endsWith(WEIGHT))
     }
 }

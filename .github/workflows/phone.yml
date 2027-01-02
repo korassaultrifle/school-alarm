@@ -74,7 +74,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [34, 36]
-        part: [day, ignore, reboot, galaxy, update, switch, lunch, renew, move, widget]
+        part: [day, ignore, galaxy, switch, lunch, move, start, renew, reboot, update, widget]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

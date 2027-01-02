@@ -1,6 +1,6 @@
 """가상 폰의 시계를 돌려 가며 알람이 울리는지 확인하고 화면을 shots/에 남겨요.
 
-쓰는 법: phone_check.py day | ignore | reboot | galaxy | update | switch | lunch | renew | move | widget (동시에 돌려서 시간을 줄여요)
+쓰는 법: phone_check.py day | ignore | reboot | galaxy | update | switch | lunch | renew | move | widget | start (동시에 돌려서 시간을 줄여요)
 """
 import datetime
 import os
@@ -483,6 +483,114 @@ def galaxy():
         shot(f"26_갤럭시_{name}_알람탭")
         tap("전체")
         shot(f"27_갤럭시_{name}_전체탭")
+        weigh(f"am start -W -a android.intent.action.VIEW -d 'haru://weights?d={SOME}'")
+        tap("가져오기")
+        shot(f"2a_갤럭시_{name}_체중탭")
+        tap("오늘 체중 넣기")
+        tap("체지방률")
+        shot(f"2b_갤럭시_{name}_체중넣기")
+        check(f"체중 창이 다 보임 ({name})", all(t in texts() for t in ["체지방률은 몇 %예요?", "골격근량", "저장"]), texts())
+        back()
+
+
+# 지어낸 체중 기록
+SOME = "2026-12-01,62.0,21.0,26.0;2026-12-08,61.6,,;2026-12-15,61.1,20.4,;2026-12-22,61.3,,;2026-12-25,60.9,,"
+
+
+def weigh(cmd):
+    """크롬에서 체중 기록을 넘겨주는 흉내"""
+    sh(cmd)
+    wait(4)
+    calm()
+
+
+def start():
+    # 지금 할 일을 바로 시작하는 단추
+    mine = lambda: f"{PKG}/" in top()
+    set_time("2026-12-28 18:30:00")
+    ready()
+    seen = texts()
+    check("지금 할 일을 여는 단추", "일본어 시간이에요" in seen and "NHK 일본어 강의 열기" in seen, seen)
+    shot("90_바로열기")
+    check("누르면 강의가 열림", tap("NHK 일본어 강의 열기") and until(lambda: not mine(), 20), top())
+    wait(6)
+    shot("91_열린강의")
+    open_app()
+    seen = texts() if tap("일본어") else []
+    check("일정 창에도 단추", all(t in seen for t in ["바로 열기", "NHK 일본어 강의", "NHK 일본어 강의 열기", "확인"]), seen)
+    shot("92_일정창")
+
+    # 폰에 깔린 앱으로 바꾸기
+    check("폰에 깔린 앱이 나옴", tap("바로 열기") and until(lambda: len(texts()) > 5, 20), texts())
+    shot("93_앱고르기")
+    seen = texts()
+    other = next((t for t in ["Clock", "Calendar", "Contacts", "Camera", "Files", "Chrome"] if t in seen), None)
+    check("앱을 고르면 단추가 바뀜", other and tap(other) and f"{other} 열기" in texts(), seen)
+    shot("94_고른앱")
+    check("고른 앱이 열림", tap(f"{other} 열기") and until(lambda: not mine(), 20), top())
+    open_app()
+    check("첫 화면 단추도 바뀜", f"{other} 열기" in texts(), texts())
+    tap("일본어")
+    tap("바로 열기")
+    wait(3)
+    check("처음 것으로 되돌리기", tap("처음 것으로 되돌리기") and "NHK 일본어 강의 열기" in texts(), texts())
+    tap("확인")
+
+    # 알람을 켜 두면 알림을 눌러도 열림
+    tap("집 근력 운동")
+    check("루틴 단추", "루틴 열기" in texts() and tap("알람") and "20:10에 한 번 알려 줘요" in texts(), texts())
+    tap("확인")
+    sh("input keyevent KEYCODE_HOME")
+    set_time("2026-12-28 20:09:45")
+    check("20:10에 알림", until(lambda: "집 근력 운동" in notes(), 45))
+    awake()
+    sh("cmd statusbar expand-notifications")
+    wait(3)
+    check("알림을 누르면 루틴이 열림", tap("집 근력 운동") and until(lambda: not mine() and "Launcher" not in top(), 20), top())
+    wait(5)
+    shot("95_열린루틴")
+    sh("cmd statusbar collapse")
+
+    # 아침에 체중 넣기
+    sh("input keyevent KEYCODE_HOME")
+    sh("input keyevent KEYCODE_SLEEP")
+    set_time("2026-12-29 07:05:20")
+    check("기상을 끔", until(lambda: ringing() and "AlarmActivity" in top(), 60) and tap("일어났어요") and not ringing(), top())
+    open_app()
+    check("체중 잴 시간에는 체중 넣기", "체중 재기 시간이에요" in texts() and "체중 넣기" in texts(), texts())
+    seen = texts() if tap("체중 넣기") else []
+    check("체중 창", all(t in seen for t in ["오늘 몇 kg예요?", "70.0kg", "체지방률", "골격근량", "저장"]), seen)
+    shot("96_체중넣기")
+    check("0에서 내리면 69.9", tap("9") and "69.9kg" in texts(), texts())
+    check("9에서 올리면 70.0", tap("0") and "70.0kg" in texts(), texts())
+    check("한 칸씩 돌림", tap("71") and tap("1") and "71.1kg" in texts(), texts())
+    check("체지방률도 넣기", tap("체지방률") and "체지방률은 몇 %예요?" in texts() and tap("21") and "21.0%" in texts(), texts())
+    shot("97_체지방률")
+    check("저장하면 단추가 사라짐", tap("저장") and "체중 재기 시간이에요" in texts() and "체중 넣기" not in texts(), texts())
+    seen = texts() if tap("체중") else []
+    check("체중 탭에 나옴", all(t in seen for t in ["71.1kg", "21.0%", "이틀 넘게 넣으면 그래프가 보여요", "오늘 기록 고치기"]) and "골격근량" not in seen, seen)
+    shot("98_체중탭_하루")
+
+    # 크롬에 있던 기록 가져오기
+    check("전에 적은 기록 가져오기", "전에 적은 기록" in seen and tap("가져오기") and until(lambda: not mine(), 20), top())
+    wait(8)
+    shot("99_크롬")
+    weigh(f"am start -W -a android.intent.action.VIEW -d 'haru://weights?d={SOME};2026-12-29,99.9,,;엉뚱한줄'")
+    seen = texts()
+    check("넣기 전에 물어봄", "체중 기록 6개를 가져올까요?" in seen and "12월 1일부터 12월 29일까지예요" in seen, seen)
+    shot("9a_가져올까요")
+    seen = texts() if tap("가져오기") else []
+    check("오늘 것은 앱에 넣은 대로", "12월 1일보다 4.0kg 늘었어요" in seen and "66.0kg" in seen, seen)  # (71.1 + 60.9) / 2
+    check("가져오면 안내가 사라짐", "전에 적은 기록" not in seen and "골격근량" in seen and "처음과 같아요" in seen, seen)
+    shot("9b_체중탭_그래프")
+    weigh("am start -W -a android.intent.action.VIEW -d 'haru://weights?d='")
+    check("빈 기록이 와도 괜찮음", mine() and "체중" in texts(), texts())
+    weigh(f"am start -W -n {PKG}/.MainActivity -a android.intent.action.VIEW -d 'haru:abc'")
+    check("이상한 주소가 와도 괜찮음", mine(), top())
+    sh(f"am force-stop {PKG}")
+    open_app()
+    tap("체중")
+    check("껐다 켜도 남아 있음", "66.0kg" in texts(), texts())
 
 
 def switch():
@@ -497,10 +605,10 @@ def switch():
     seen = texts()
     check("울리는 일정에만 종", shown("07:00에 울려요") and shown("07:30에 울려요") and not shown("07:05에 울려요"), seen)
     check("시각이 다 보임", not cut(), cut())
-    check("일정을 누르면 창이 열림", tap("체중 재기") and "안 울려요" in texts() and "체중 기록하기" in texts(), texts())
+    check("일정을 누르면 창이 열림", tap("체중 재기") and "안 울려요" in texts() and "체중 넣기" in texts(), texts())
     check("창에서 알람 켜기", tap("알람") and at("07:05") and "07:05에 한 번 알려 줘요" in texts(), scheduled()[:4])
     shot("41_일정창")
-    check("확인을 누르면 닫힘", tap("확인") and "체중 기록하기" not in texts() and shown("07:05에 울려요"), texts())
+    check("확인을 누르면 닫힘", tap("확인") and "체중 넣기" not in texts() and shown("07:05에 울려요"), texts())
     shot("42_첫화면_월요일")
     check("알람 탭 열기", tap("알람"))
     shot("43_알람탭")
@@ -741,6 +849,10 @@ def widget():
     # 알람이 없는 때에도 할 일이 바뀌면 스스로 바뀜
     set_time("2026-12-29 18:09:45")
     check("알람이 없어도 때맞춰 바뀜", until(lambda: "일본어 시간이에요" in texts(), 60), texts())
+    check("위젯에도 바로 여는 단추", "열기" in texts(), texts())
+    shot("76_위젯_열기")
+    check("누르면 강의가 열림", tap("열기") and until(lambda: f"{PKG}/" not in top() and "Launcher" not in top(), 20), top())
+    check("첫 화면으로", until(lambda: home("일본어 시간이에요"), 30), texts())
     set_time("2026-12-29 23:50:00")
     check("일정이 끝나면 다음 날이 보임", until(lambda: "오늘 일정이 끝났어요" in texts() and "내일 07:00 기상" in texts(), 40), texts())
     shot("75_위젯_밤")
@@ -839,7 +951,7 @@ def update():
     shot("31_밤에덮어깐뒤")
 
 
-{"day": day, "ignore": ignore, "reboot": reboot, "galaxy": galaxy, "update": update, "switch": switch, "lunch": lunch, "renew": renew, "move": move, "widget": widget}[PART]()
+{"day": day, "ignore": ignore, "reboot": reboot, "galaxy": galaxy, "update": update, "switch": switch, "lunch": lunch, "renew": renew, "move": move, "widget": widget, "start": start}[PART]()
 
 print("\n로그\n" + "\n".join(x for x in adb("logcat", "-d", "-s", "HaruAlarm:*", "AndroidRuntime:E").splitlines()[-300:]))
 print("\n실패:", failed or "없음")

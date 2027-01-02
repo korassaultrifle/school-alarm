@@ -168,9 +168,10 @@ object Alarms {
         nm.createNotificationChannel(NotificationChannel(QUIET, "조용한 안내", NotificationManager.IMPORTANCE_LOW))
     }
 
-    fun openApp(ctx: Context, link: String = ""): PendingIntent = PendingIntent.getActivity(
-        ctx, if (link.isEmpty()) 2 else 3,
-        Intent(ctx, MainActivity::class.java).putExtra("link", link),
+    /** 앱을 열어요. key를 주면 그 일정의 강의나 앱까지 바로 열려요 */
+    fun openApp(ctx: Context, key: String = "", code: Int = if (key.isEmpty()) 2 else 3): PendingIntent = PendingIntent.getActivity(
+        ctx, code,
+        Intent(ctx, MainActivity::class.java).putExtra("key", key),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -184,7 +185,7 @@ object Alarms {
             .setContentText(ev.note.ifEmpty { null })
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setContentIntent(openApp(ctx, ev.link))
+            .setContentIntent(openApp(ctx, ev.key))
             .setAutoCancel(true)
             .setTimeoutAfter(60 * 60_000L)
             .build())
@@ -302,7 +303,7 @@ object Alarms {
 
 fun Intent.putEvent(ev: AlarmEvent): Intent = putExtra("at", ev.at.toString())
     .putExtra("title", ev.title).putExtra("note", ev.note).putExtra("loud", ev.loud)
-    .putExtra("button", ev.button).putExtra("link", ev.link)
+    .putExtra("button", ev.button).putExtra("key", ev.key)
     .putExtra("color", ev.color).putExtra("icon", ev.icon)
     .putExtra("buzz", ev.buzz).putExtra("ask", ev.ask)
 
@@ -310,7 +311,7 @@ fun Intent.event(): AlarmEvent? {
     val at = getStringExtra("at") ?: return null
     return AlarmEvent(
         LocalDateTime.parse(at), getStringExtra("title") ?: "알람", getStringExtra("note") ?: "",
-        getBooleanExtra("loud", false), getStringExtra("button") ?: "끄기", getStringExtra("link") ?: "",
+        getBooleanExtra("loud", false), getStringExtra("button") ?: "끄기", getStringExtra("key") ?: "",
         getIntExtra("color", DAWN), getStringExtra("icon") ?: "",
         getBooleanExtra("buzz", false), getBooleanExtra("ask", false),
     )

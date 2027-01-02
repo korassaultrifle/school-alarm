@@ -16,7 +16,7 @@ import java.time.LocalDateTime
 import kotlin.math.max
 
 /** 아래에서 올라오는 창. 아래로 쓸어내리거나 바깥을 누르면 닫혀요 */
-open class Sheet(app: MainActivity) : Dialog(app, R.style.Sheet) {
+open class Sheet(protected val app: MainActivity) : Dialog(app, R.style.Sheet) {
     protected val body = app.column().apply { setPadding(0, app.dp(14), 0, 0) }
 
     init {
@@ -52,10 +52,36 @@ open class Sheet(app: MainActivity) : Dialog(app, R.style.Sheet) {
             true
         }
     }
+
+    /** 돌려서 고르는 숫자 하나 */
+    protected fun wheel(names: List<String>, at: Int, wrap: Boolean = true) = NumberPicker(app).apply {
+        minValue = 0
+        maxValue = names.size - 1
+        displayedValues = names.toTypedArray()
+        value = at
+        wrapSelectorWheel = wrap
+        descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS // 글자판이 올라오지 않게
+        textSize = app.dp(24).toFloat()
+        textColor = INK
+        selectionDividerHeight = 0
+    }
+
+    /** 나란히 놓고 돌리는 숫자 둘. 가운데 회색 띠에 있는 게 고른 것이에요 */
+    protected fun wheels(left: NumberPicker, mark: String, right: NumberPicker, unit: String = "") = FrameLayout(app).apply {
+        addView(View(app).apply { background = app.rounded(app.getColor(R.color.back), 14) },
+            FrameLayout.LayoutParams(MATCH_PARENT, app.dp(50), Gravity.CENTER).apply { setMargins(app.dp(8), 0, app.dp(8), 0) })
+        addView(LinearLayout(app).apply {
+            gravity = Gravity.CENTER
+            addView(left, LinearLayout.LayoutParams(app.dp(92), app.dp(184)))
+            addView(app.label(mark, 24f, weight = 600))
+            addView(right, LinearLayout.LayoutParams(app.dp(92), app.dp(184)))
+        }, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        if (unit.isNotEmpty()) addView(app.label(unit, 17f, app.getColor(R.color.soft), 600), FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER_VERTICAL or Gravity.END).apply { marginEnd = app.dp(32) })
+    }
 }
 
-/** 일정 하나를 누르면 나오는 창: 언제 어떻게 울리는지, 켜고 끄기, 시각 바꾸기 */
-class ItemSheet(private val app: MainActivity, private val item: Item, private val day: LocalDate) : Sheet(app) {
+/** 일정 하나를 누르면 나오는 창: 바로 시작하기, 언제 어떻게 울리는지, 켜고 끄기, 시각 바꾸기 */
+class ItemSheet(app: MainActivity, private val item: Item, private val day: LocalDate) : Sheet(app) {
     private val how = app.memo("")
     private val toggle = Toggle(app)
     private val pick = app.column()
@@ -89,12 +115,16 @@ class ItemSheet(private val app: MainActivity, private val item: Item, private v
                 draw()
             }
         }, app.wide())
+        val target = Open.of(app, item)
+        if (item.opens.isNotEmpty()) body.addView(app.row(null, app.name("바로 열기"), app.memo(target?.name ?: "앱을 골라 두면 여기서 열려요"), app.chip(if (target == null) "고르기" else "바꾸기")).apply {
+            pressRow { app.open(AppSheet(app, item, day)) }
+        }, app.wide())
         draw()
-        if (item.link.isNotEmpty()) body.addView(app.cta(if ("weight" in item.link) "체중 기록하기" else "열기", app.getColor(R.color.back), app.getColor(R.color.soft)) {
-            dismiss()
-            app.openLink(item.link)
-        }, app.wide(top = 12, side = 8))
-        body.addView(app.cta("확인") { dismiss() }, app.wide(top = if (item.link.isEmpty()) 14 else 8, side = 8))
+        if (target == null) body.addView(app.cta("확인") { dismiss() }, app.wide(top = 14, side = 8))
+        else {
+            body.addView(app.cta(target.button) { dismiss(); app.openLink(target.link) }, app.wide(top = 12, side = 8))
+            body.addView(app.cta("확인", app.getColor(R.color.back), app.getColor(R.color.soft)) { dismiss() }, app.wide(top = 8, side = 8))
+        }
     }
 
     private fun whenText(): String {
@@ -125,9 +155,9 @@ class ItemSheet(private val app: MainActivity, private val item: Item, private v
 }
 
 /** 시작 시각을 돌려서 고르는 창. 그날만 바꾸거나 앞으로 계속 바꿔요 */
-class TimeSheet(private val app: MainActivity, private val item: Item, private val day: LocalDate) : Sheet(app) {
-    private val hour = wheel(24, 1, item.start / 60)
-    private val minute = wheel(12, 5, item.start % 60 / 5)
+class TimeSheet(app: MainActivity, private val item: Item, private val day: LocalDate) : Sheet(app) {
+    private val hour = wheel(List(24) { "%02d".format(it) }, item.start / 60)
+    private val minute = wheel(List(12) { "%02d".format(it * 5) }, item.start % 60 / 5)
     private val picked get() = hour.value * 60 + minute.value * 5
 
     init {
@@ -135,7 +165,7 @@ class TimeSheet(private val app: MainActivity, private val item: Item, private v
         body.addView(app.label(if (lunch) item.askText else "몇 시에 시작할까요?", 22f, weight = 700).apply { letterSpacing = -0.02f }, app.wide(top = 4, side = 12))
         val memo = if (lunch) "시작할 때와 끝나기 ${SOON}분 전에 진동만 와요" else "${item.name}, 원래는 ${hhmm(item.base)}"
         body.addView(app.label(memo, 15f, app.getColor(R.color.muted)), app.wide(top = 5, side = 12))
-        body.addView(wheels(), app.wide(top = 8))
+        body.addView(wheels(hour, ":", minute), app.wide(top = 8))
         when {
             lunch -> body.addView(app.cta("고르기") { save("골랐어요") { Alarms.pick(app, day, picked) } }, app.wide(top = 8, side = 8))
             item.on != null -> body.addView(app.cta("바꾸기") { save("바꿨어요") { Alarms.move(app, item, null, picked) } }, app.wide(top = 8, side = 8))
@@ -162,29 +192,5 @@ class TimeSheet(private val app: MainActivity, private val item: Item, private v
         dismiss()
         app.redraw()
         app.say(done)
-    }
-
-    /** 시와 분. 가운데 회색 띠에 있는 게 고른 시각이에요 */
-    private fun wheels() = FrameLayout(app).apply {
-        addView(View(app).apply { background = app.rounded(app.getColor(R.color.back), 14) },
-            FrameLayout.LayoutParams(MATCH_PARENT, app.dp(50), Gravity.CENTER).apply { setMargins(app.dp(8), 0, app.dp(8), 0) })
-        addView(LinearLayout(app).apply {
-            gravity = Gravity.CENTER
-            addView(hour, LinearLayout.LayoutParams(app.dp(92), app.dp(184)))
-            addView(app.label(":", 24f, weight = 600))
-            addView(minute, LinearLayout.LayoutParams(app.dp(92), app.dp(184)))
-        }, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-    }
-
-    private fun wheel(count: Int, step: Int, at: Int) = NumberPicker(app).apply {
-        minValue = 0
-        maxValue = count - 1
-        displayedValues = Array(count) { "%02d".format(it * step) }
-        value = at
-        wrapSelectorWheel = true
-        descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS // 글자판이 올라오지 않게
-        textSize = app.dp(24).toFloat()
-        textColor = INK
-        selectionDividerHeight = 0
     }
 }

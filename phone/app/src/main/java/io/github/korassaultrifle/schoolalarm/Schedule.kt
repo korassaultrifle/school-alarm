@@ -35,6 +35,8 @@ data class Item(
     val askFrom: Int = 0, // 언제부터 고를 수 있는지
     val chosen: Boolean = false, // 그날 시각을 골랐는지
     val base: Int = start, // 시간표 파일에 적힌 시작 시각
+    val opens: String = "", // 누르면 바로 여는 것의 이름. "NHK 일본어 강의"
+    val apps: List<String> = emptyList(), // 폰에 깔려 있으면 link보다 먼저 여는 앱들
 ) {
     /** 골라야 하는데 아직 안 고른 일정 */
     val undecided: Boolean get() = starts.isNotEmpty() && !chosen
@@ -123,7 +125,7 @@ data class AlarmEvent(
     val note: String = "",
     val loud: Boolean = false,
     val button: String = "끄기",
-    val link: String = "",
+    val key: String = "", // 어느 일정인지. 알림을 누르면 그 일정의 강의나 앱이 열려요
     val color: Int = DAWN,
     val icon: String = "종",
     val buzz: Boolean = false, // 소리 없이 진동만
@@ -221,6 +223,8 @@ class Schedule(
 
     fun holiday(d: LocalDate): String? = holidays[d]
 
+    fun find(key: String): Item? = items.firstOrNull { it.key == key }
+
     /** 원래 출근하는 날인지 (쉬는 날로 바꿀 수 있는 날) */
     fun worksOn(d: LocalDate): Boolean = d !in holidays && items.any { it.work && it.fallsOn(d) }
 
@@ -238,6 +242,12 @@ class Schedule(
     fun toPick(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet()): Item? {
         val minute = now.hour * 60 + now.minute
         return itemsOn(now.toLocalDate(), daysOff).firstOrNull { it.undecided && minute >= it.askFrom && minute < it.lastEnd - SOON }
+    }
+
+    /** 지금 하는 일정. 겹치면 나중에 시작한 것 */
+    fun live(now: LocalDateTime, daysOff: Set<LocalDate> = emptySet()): Item? {
+        val minute = now.hour * 60 + now.minute
+        return itemsOn(now.toLocalDate(), daysOff).lastOrNull { minute >= it.start && minute < it.end && !it.undecided }
     }
 
     /** 오늘 남은 일정 */
@@ -272,7 +282,7 @@ class Schedule(
         val today = now.toLocalDate()
         val minute = now.hour * 60 + now.minute
         val items = itemsOn(today, daysOff)
-        val live = items.lastOrNull { minute >= it.start && minute < it.end && !it.undecided } // 겹치면 나중에 시작한 것
+        val live = this.live(now, daysOff)
         val next = items.firstOrNull { it.start > minute }
         if (next != null && next === items.first()) return "오늘은 ${hhmm(next.start)}에 시작해요" to "첫 일정은 ${isA(next.name)}"
         val title = when {
@@ -337,7 +347,7 @@ class Schedule(
                 note = same.map { it.note }.filter { it.isNotEmpty() }.joinToString(", "),
                 loud = main.ring == Ring.LOUD,
                 button = main.button,
-                link = main.link,
+                key = main.key,
                 color = main.color,
                 icon = main.icon,
             )
@@ -365,6 +375,7 @@ class Schedule(
             val days = o.optString("days").map { DayOfWeek.of(KO.indexOf(it) + 1) }.toSet()
             require(on != null || days.isNotEmpty()) { "요일이나 날짜가 없어요: $o" }
             val skip = o.optJSONArray("skip")
+            val apps = o.optJSONArray("apps")
             val start = minutes(o.getString("start"))
             val other = o.optString("or").ifEmpty { null }?.let(::minutes) // 다른 시각일 수도 있는 일정
             return Item(
@@ -391,6 +402,8 @@ class Schedule(
                 icon = o.optString("icon"),
                 starts = if (other == null) emptyList() else listOf(start, other).sorted(),
                 askFrom = if (other == null) 0 else minutes(o.optString("ask", "00:00")),
+                opens = o.optString("open"),
+                apps = if (apps == null) emptyList() else List(apps.length()) { apps.getString(it) },
             )
         }
 
