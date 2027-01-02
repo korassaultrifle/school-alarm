@@ -388,7 +388,7 @@ class ScheduleTest {
             }, rings(s))
             d = d.plusDays(1)
         }
-        assertEquals(10, all("2026-12-30").count { it.name != "점심 싸기" })
+        assertEquals(12, all("2026-12-30").count { it.name != "점심 싸기" })
 
         // 누르면 바로 열리는 것
         val week = listOf("2027-01-04", "2027-01-09", "2027-01-10").flatMap(::all)

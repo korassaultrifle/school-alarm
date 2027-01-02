@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-02 18:30",
+  "updated": "2027-01-02 18:50",
   "title": "겨울방학",
   "from": "2026-12-26",
   "until": "2027-02-28",
@@ -18,6 +18,7 @@
   "items": [
     { "name": "기상", "icon": "해", "color": "해뜰녘", "days": "월화수목금", "start": "07:00", "end": "07:05", "ring": "loud", "button": "일어났어요", "work": true },
     { "name": "체중 재기", "icon": "체중계", "color": "이른아침", "note": "화장실 다녀와서", "days": "월화수목금", "start": "07:05", "end": "07:10", "ring": "none", "work": true, "link": "https://korassaultrifle.github.io/school-alarm/#weight" },
+    { "name": "아침", "icon": "그릇", "color": "이른아침", "note": "계란 2개, 바나나, 두유", "days": "월화수목금", "start": "07:15", "end": "07:25", "ring": "none", "work": true },
     { "name": "출근 출발", "icon": "걷기", "color": "아침", "days": "월화수목금", "start": "07:30", "end": "07:40", "ring": "loud", "button": "출발했어요", "work": true },
     { "name": "말씀 통독", "icon": "책", "color": "맑은아침", "note": "출근길", "days": "월화수목금", "start": "07:40", "end": "08:50", "ring": "none", "work": true, "open": "성경", "link": "https://www.bible.com/ko/bible/142/GEN.1.RNKSV", "apps": ["org.wdprs.prsbible", "kr.co.cbs.bible", "com.dydbook.bible", "com.godpeople.GPBIBLE", "com.sirma.mobile.bible.android", "com.soundbread.five", "kr.co.GoodTVBible", "com.oneclick.christianbible"] },
     { "name": "알바", "icon": "가방", "color": "오전", "days": "월화수목금", "start": "09:00", "end": "18:00", "ring": "none", "work": true },
@@ -26,8 +27,10 @@
     { "name": "헬스장", "icon": "역기", "color": "저녁", "note": "퇴근길에 바로", "days": "월수금", "start": "19:30", "end": "20:40", "ring": "none", "work": true, "open": "루틴", "link": "https://korassaultrifle.github.io/routine/" },
     { "name": "블로그", "icon": "연필", "color": "저녁", "days": "화", "start": "20:10", "end": "21:10", "ring": "none", "work": true, "open": "네이버 블로그", "link": "https://m.blog.naver.com/", "apps": ["com.nhn.android.blog"] },
     { "name": "주식 공부", "icon": "그래프", "color": "저녁", "days": "목", "start": "20:10", "end": "21:10", "ring": "none", "work": true, "open": "투자 강의", "link": "https://www.youtube.com/@kcie01/playlists" },
-    { "name": "점심 싸기", "icon": "달걀", "color": "늦은저녁", "note": "운동 가방도 같이", "days": "일화목", "start": "22:00", "end": "22:10", "ring": "none", "eve": true, "skip": ["2026-12-31", "2027-02-07", "2027-02-28"] },
-    { "name": "점심 싸기", "icon": "달걀", "color": "늦은저녁", "note": "주먹밥, 삶은 계란", "days": "월수", "start": "22:00", "end": "22:10", "ring": "none", "eve": true, "skip": ["2027-02-08"] },
+    { "name": "저녁", "icon": "그릇", "color": "저녁", "note": "집에 오자마자", "days": "화목", "start": "19:30", "end": "20:00", "ring": "none", "work": true },
+    { "name": "저녁", "icon": "그릇", "color": "늦은저녁", "note": "밥이랑 고기나 두부", "days": "월수금", "start": "21:00", "end": "21:30", "ring": "none", "work": true },
+    { "name": "점심 싸기", "icon": "달걀", "color": "늦은저녁", "note": "운동 가방, 간식도 같이", "days": "일화목", "start": "22:00", "end": "22:10", "ring": "none", "eve": true, "skip": ["2026-12-31", "2027-02-07", "2027-02-28"] },
+    { "name": "점심 싸기", "icon": "달걀", "color": "늦은저녁", "note": "주먹밥 2개, 계란 2개", "days": "월수", "start": "22:00", "end": "22:10", "ring": "none", "eve": true, "skip": ["2027-02-08"] },
     { "name": "일기 쓰기", "icon": "공책", "color": "밤", "note": "10분", "days": "월화수목금", "start": "22:20", "end": "22:30", "ring": "none", "work": true, "open": "삼성 노트", "apps": ["com.samsung.android.app.notes"] },
     { "name": "잘 준비", "icon": "달", "color": "한밤", "days": "일월화수목", "start": "23:30", "end": "23:40", "ring": "none", "eve": true, "skip": ["2026-12-31", "2027-02-07", "2027-02-08", "2027-02-28"] },
 

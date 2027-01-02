@@ -342,7 +342,7 @@ def day():
     check("지금 할 일과 다음 일정", all(t in seen for t in ["점심 시간이에요", "다음은 18:10 일본어", "내일 07:00 기상", "지금"]) and any(re.fullmatch(r"5시간 \d+분 뒤", t) for t in seen), seen)
     check("시각이 다 보임", not cut(), cut())
     check("지난 일정은 접힘", "점심" in seen and "말씀 통독" not in seen, seen)
-    check("지난 일정 펼치기", tap("지난 일정 4개 보기") and "말씀 통독" in texts())
+    check("지난 일정 펼치기", tap("지난 일정 5개 보기") and "말씀 통독" in texts())
     shot("10_낮_펼침")
     check("지난 일정 접기", tap("지난 일정 접기") and "말씀 통독" not in texts())
 
