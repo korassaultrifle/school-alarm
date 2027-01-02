@@ -168,10 +168,11 @@ def awake():
     time.sleep(2)
 
 
-def down():
+def down(times=1):
     """목록을 아래로 내려요"""
-    sh("input swipe 500 1800 500 500 300")
-    time.sleep(2)
+    for _ in range(times):
+        sh("input swipe 500 1800 500 500 300")
+        time.sleep(2)
 
 
 def cut():
@@ -374,7 +375,7 @@ def day():
     sh(f"am start -W -n {PKG}/.MainActivity")
     wait(4)
     tap("1월 4일 월요일")
-    down()
+    down(3)  # 맨 아래까지. 덜 내리면 스위치가 떠 있는 탭에 가려요
     check("알바 쉬기 누름", tap("4일은 알바 쉬기"))
     shot("13_쉬는날")
     whens = scheduled()
@@ -510,6 +511,8 @@ def weigh(cmd):
 def start():
     # 지금 할 일을 바로 시작하는 단추
     mine = lambda: f"{PKG}/" in top()
+    # 크롬의 첫 안내를 건너뛰어서, 열린 화면이 정말 그 화면인지 보이게
+    sh("echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome")
     set_time("2026-12-28 18:30:00")
     ready()
     seen = texts()
