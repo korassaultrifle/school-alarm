@@ -205,7 +205,11 @@ def boot():
 # ── 준비
 boot()
 sh("settings put global auto_time 0; settings put global auto_time_zone 0; settings put system time_12_24 24")
-sh("cmd alarm set-timezone Asia/Seoul")
+for _ in range(10):  # 막 켠 가상 폰이 못 알아듣고 UTC로 남아서, 시각이 다 어긋난 적이 있어요
+    sh("cmd alarm set-timezone Asia/Seoul")
+    time.sleep(2)
+    if "KST" in sh("date"):
+        break
 sh("settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1")
 print("안드로이드", sh("getprop ro.build.version.release").strip(), "API", sh("getprop ro.build.version.sdk").strip())
 print(adb("install", "-r", "old.apk" if PART == "update" else "school-alarm-phone.apk"))
