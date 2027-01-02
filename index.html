@@ -42,10 +42,10 @@ h1 { padding: 20px 12px 16px; font-size: 22px; font-weight: 700; line-height: 1.
 h1.big { padding: 24px 12px 0; font-size: 26px; }
 .next { padding: 4px 12px 20px; font-size: 16px; color: var(--muted); }
 #start { margin: 0 0 18px; }
-.card.quick { display: flex; padding: 16px 14px 14px; overflow-x: auto; scrollbar-width: none; }
-.quick a { flex: 1 0 58px; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--text); text-decoration: none; transition: transform .15s; }
+.card.quick { display: flex; padding: 16px 8px 14px; }
+.quick a { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--text); text-decoration: none; transition: transform .15s; }
 .quick a:active { transform: scale(.92); }
-.quick .tile { width: 46px; height: 46px; border-radius: 15px; }
+.quick .tile { width: 40px; height: 40px; border-radius: 13px; }
 h2 { font-size: 19px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
 button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
@@ -115,7 +115,6 @@ nav svg.i { width: 24px; height: 24px; }
   .bar::after { content: ""; position: absolute; top: 14px; left: 50%; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: var(--ink); }
   main { height: 100%; max-width: none; padding-top: 44px; overflow-y: auto; scrollbar-width: none; }
   nav { position: absolute; bottom: 20px; }
-  .quick a { flex-basis: 50px; }
   #get { display: none; } /* 컴퓨터에는 폰 앱을 못 깔아요 */
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
