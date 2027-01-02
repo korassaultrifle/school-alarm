@@ -221,6 +221,12 @@ class MainActivity : Screen() {
         say("크롬에는 기록이 없어요")
     }
 
+    /** 첫 화면에 늘 있는 바로 여는 단추. 열 앱이 폰에 없으면 고르게 해요 */
+    fun openNow(item: Item) {
+        val target = Open.of(this, item)
+        if (target != null) openLink(target.link) else open(AppSheet(this, item, LocalDate.now()))
+    }
+
     /** 일정의 강의나 앱을 바로 열어요. 체중은 앱 안에서 넣어요 */
     fun openLink(link: String) {
         if (link == WEIGHT) open(WeightSheet(this))

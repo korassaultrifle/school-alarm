@@ -6,13 +6,14 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.TextStyle
 
-/** 「오늘」 탭: 지금 할 일과 바로 시작하는 단추, 다음 알람, 고른 날의 일정 */
+/** 「오늘」 탭: 지금 할 일과 바로 시작하는 단추, 언제든 여는 단추들, 다음 알람, 고른 날의 일정 */
 class Today(app: MainActivity) : Page(app) {
     private var day: LocalDate = LocalDate.now() // 고른 날
     private var showPast = false // 지난 일정을 펼쳤는지
@@ -22,6 +23,16 @@ class Today(app: MainActivity) : Page(app) {
     private val ask = app.column()
     private val start = app.column()
     private val setup = app.column()
+
+    private val quick = LinearLayout(app).apply { setPadding(dp(14), dp(16), dp(14), dp(14)) }
+    private val quickCard = app.card().apply {
+        setPadding(0, 0, 0, 0)
+        clipToOutline = true // 옆으로 넘길 때 둥근 모서리 밖으로 안 나가게
+        addView(HorizontalScrollView(app).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(quick)
+        }, app.wide())
+    }
 
     private val alarm = app.card()
     private val bell = app.tile(R.drawable.ic_bell, app.getColor(R.color.blueSoft), app.getColor(R.color.blue))
@@ -43,6 +54,7 @@ class Today(app: MainActivity) : Page(app) {
         body.addView(ask, app.wide())
         body.addView(start, app.wide())
         body.addView(setup, app.wide())
+        body.addView(quickCard, app.wide().apply { bottomMargin = dp(10) })
 
         alarm.addView(power.view, app.wide())
         alarm.addView(again, app.wide())
@@ -83,6 +95,7 @@ class Today(app: MainActivity) : Page(app) {
         setup.removeAllViews()
         val todo = listOfNotNull(app.setup.card(), Update.card(app)).ifEmpty { listOfNotNull(Widget.card(app)) }
         for (card in todo) setup.addView(card, app.wide().apply { bottomMargin = dp(10) })
+        drawQuick()
         drawAlarm(time, daysOff, switches)
         drawWeek(today, daysOff)
         drawList(time, daysOff, switches)
@@ -109,6 +122,19 @@ class Today(app: MainActivity) : Page(app) {
     private fun drawStart(target: Open.Target?) {
         start.removeAllViews()
         if (target != null) start.addView(app.cta(target.button) { app.openLink(target.link) }, app.wide().apply { bottomMargin = dp(18) })
+    }
+
+    /** 운동앱이나 강의를 언제든 여는 단추들. 위의 큰 단추는 그 시간에만 나와서, 쉬는 날에는 열 데가 없었어요 */
+    private fun drawQuick() {
+        quick.removeAllViews()
+        for ((name, item) in app.schedule.quick) quick.addView(app.column().apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            contentDescription = "$name 바로 열기"
+            addView(app.tile(Icons.of(item.icon), item.color, size = 46))
+            addView(app.fixed(name, 13f, app.getColor(R.color.text), 600), app.params(top = 7))
+            press(0.92f) { app.openNow(item) }
+        }, LinearLayout.LayoutParams(dp(58), WRAP_CONTENT))
+        quickCard.visibility = if (quick.childCount == 0) View.GONE else View.VISIBLE
     }
 
     /** 다음 알람과 모든 알람 스위치. 모두 꺼 두면 카드가 검게 바뀌어서 잊지 않게 해요 */

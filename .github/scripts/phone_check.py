@@ -83,9 +83,11 @@ def calm():
         time.sleep(3)
 
 
-def tap(text, part=False):
+def tap(text, part=False, last=False):
+    """last는 같은 글자가 여럿일 때 맨 아래 것. 바로 여는 단추와 일정 이름이 같을 때 일정을 눌러요"""
     calm()
-    for n in ui().iter("node"):
+    nodes = list(ui().iter("node"))
+    for n in reversed(nodes) if last else nodes:
         names = [t for t in (n.get("text"), n.get("content-desc")) if t]
         if text in names or (part and any(text in t for t in names)):
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
@@ -474,7 +476,7 @@ def galaxy():
         check(f"다 끄기 ({name})", tap("모든 알람 켜짐") and shown("모든 알람 꺼짐") and scheduled()[0] == f"{date} 18:00:00", scheduled()[:4])
         shot(f"24_갤럭시_{name}_꺼짐")
         check(f"다시 켜기 ({name})", tap("모든 알람 꺼짐") and shown("모든 알람 켜짐") and len(scheduled()) >= 20, len(scheduled()))
-        tap("일본어")
+        tap("일본어", last=True)
         shot(f"25_갤럭시_{name}_일정창")
         tap("바꾸기")
         shot(f"29_갤럭시_{name}_시각바꾸기")
@@ -517,7 +519,7 @@ def start():
     wait(6)
     shot("91_열린강의")
     open_app()
-    seen = texts() if tap("일본어") else []
+    seen = texts() if tap("일본어", last=True) else []
     check("일정 창에도 단추", all(t in seen for t in ["바로 열기", "NHK 일본어 강의", "NHK 일본어 강의 열기", "확인"]), seen)
     shot("92_일정창")
 
@@ -531,7 +533,7 @@ def start():
     check("고른 앱이 열림", tap(f"{other} 열기") and until(lambda: not mine(), 20), top())
     open_app()
     check("첫 화면 단추도 바뀜", f"{other} 열기" in texts(), texts())
-    tap("일본어")
+    tap("일본어", last=True)
     tap("바로 열기")
     wait(3)
     check("처음 것으로 되돌리기", tap("처음 것으로 되돌리기") and "NHK 일본어 강의 열기" in texts(), texts())
@@ -593,6 +595,29 @@ def start():
     open_app()
     tap("체중")
     check("껐다 켜도 남아 있음", "66.0kg" in texts(), texts())
+
+    # 운동이 없는 날 밤. 그 시간에만 단추가 나와서 루틴을 열 데가 없던 적이 있어요
+    set_time("2027-01-02 21:55:00")
+    sh(f"am force-stop {PKG}")
+    open_app()
+    seen = texts()
+    check("쉬는 날에도 바로 여는 단추", all(t in seen for t in ["오늘 일정이 끝났어요", "운동", "일본어", "영어", "말씀", "블로그"]), seen)
+    shot("9c_쉬는날")
+    check("운동을 누르면 루틴이 열림", tap("운동") and until(lambda: not mine() and "Launcher" not in top(), 20), top())
+    wait(8)
+    shot("9d_쉬는날_루틴")
+    print(adb("install", "routine.apk"))  # 홈 화면에 추가한 루틴. 폰에는 이렇게 깔려 있어요
+    open_app()
+    check("홈 화면에 추가한 루틴이 있으면 그걸로", tap("운동") and until(lambda: "org.chromium.webapk.routine" in top(), 20), top())
+    open_app()
+    spot = next((n for n in ui().iter("node") if n.get("text") == "블로그"), None)
+    if spot is not None:  # 옆으로 넘기기
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", spot.get("bounds")))
+        sh(f"input swipe {x1} {y1} 60 {y1} 400")
+        wait(2)
+    shot("9e_옆으로넘김")
+    check("열 앱이 없으면 고르게 함", tap("일기") and until(lambda: "무엇을 열까요?" in texts(), 15), texts())
+    shot("9f_앱이없을때")
 
 
 def switch():

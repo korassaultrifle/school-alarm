@@ -83,6 +83,9 @@ jobs:
       - name: 지금 쓰는 앱 받기 (덮어 깔기 시험용)
         if: matrix.part == 'update'
         run: curl -fsSL -o old.apk "https://github.com/${{ github.repository }}/releases/download/phone-latest/school-alarm-phone.apk"
+      - name: 홈 화면에 추가한 루틴 흉내 내기
+        if: matrix.part == 'start'
+        run: bash .github/scripts/webapp.sh routine.apk
       - name: KVM 켜기
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

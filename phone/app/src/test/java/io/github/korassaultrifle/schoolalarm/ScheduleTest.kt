@@ -130,6 +130,19 @@ class ScheduleTest {
         assertEquals("" to emptyList<String>(), s.itemsOn(LocalDate.parse("2026-12-28")).first().run { opens to apps })
     }
 
+    @Test fun `첫 화면에 늘 있는 바로 여는 단추`() {
+        fun quick(text: String) = Schedule.parse("""{ "from": "2026-12-26", "until": "2027-01-10", "quick": $text,
+            "items": [{ "name": "헬스장", "days": "월", "start": "19:30", "end": "20:40", "ring": "none" }] }""").quick.map { (name, item) -> "$name ${item.name}" }
+        assertEquals(listOf("운동 헬스장"), quick("""[{ "name": "운동", "item": "헬스장" }, { "name": "수영", "item": "수영장" }, 3]""")) // 잘못 적힌 것만 빠져요
+        assertEquals(emptyList<String>(), quick("\"운동\""))
+        assertTrue(small().quick.isEmpty())
+        // 진짜 시간표: 단추마다 열 것이 있고, 시각을 바꿔도 남아 있어요
+        assertEquals(JSONObject(File("../../data/schedule.json").readText()).getJSONArray("quick").length(), real.quick.size)
+        for ((name, item) in real.quick) assertTrue(name, item.opens.isNotEmpty() && (item.link.isNotEmpty() || item.apps.isNotEmpty()))
+        assertEquals("운동 루틴", real.quick.first().let { (name, item) -> "$name ${item.opens}" })
+        assertEquals(real.quick, real.with(emptyMap()).quick)
+    }
+
     @Test fun `전날 밤 일정은 다음 날 출근할 때만`() {
         val s = small(""", { "name": "점심 싸기", "days": "일월화수목", "start": "22:00", "end": "22:10", "eve": true }""")
         fun has(d: String, vararg off: String) = s.itemsOn(LocalDate.parse(d), off.map { LocalDate.parse(it) }.toSet()).any { it.name == "점심 싸기" }

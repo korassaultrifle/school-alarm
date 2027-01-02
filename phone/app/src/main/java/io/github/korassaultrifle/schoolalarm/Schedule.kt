@@ -210,11 +210,12 @@ class Schedule(
     private val items: List<Item>,
     private val picks: Map<LocalDate, Int> = emptyMap(),
     private val moves: List<Move> = emptyList(),
+    val quick: List<Pair<String, Item>> = emptyList(), // 첫 화면에 늘 있는 바로 여는 단추. 이름과, 무엇을 여는지 적힌 일정
 ) {
     /** 이 폰에서 고른 점심 시각과 바꾼 시작 시각을 넣은 시간표 */
     fun with(picks: Map<LocalDate, Int>, moves: List<Move> = emptyList()) = Schedule(updated, until, holidays, items.map { one ->
         moves.lastOrNull { it.day == null && it.fits(one) }?.let { one.movedTo(it.to) } ?: one
-    }, picks, moves)
+    }, picks, moves, quick)
 
     private val lastDay: LocalDate = items.fold(until) { a, it ->
         val b = it.on ?: it.until
@@ -367,7 +368,9 @@ class Schedule(
             val list = o.getJSONArray("items")
             val items = List(list.length()) { item(list.getJSONObject(it), from, until, colors) }
             require(items.isNotEmpty()) { "일정이 비어 있어요" }
-            return Schedule(o.optString("updated"), until, holidays, items)
+            val quick = o.optJSONArray("quick")?.let { q -> List(q.length()) { q.optJSONObject(it) } }.orEmpty().filterNotNull()
+                .mapNotNull { one -> items.firstOrNull { it.name == one.optString("item") }?.let { one.optString("name") to it } } // 없는 일정이면 그 단추만 빼요
+            return Schedule(o.optString("updated"), until, holidays, items, quick = quick)
         }
 
         private fun item(o: JSONObject, from: LocalDate, until: LocalDate, colors: JSONObject?): Item {

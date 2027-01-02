@@ -42,6 +42,10 @@ h1 { padding: 20px 12px 16px; font-size: 22px; font-weight: 700; line-height: 1.
 h1.big { padding: 24px 12px 0; font-size: 26px; }
 .next { padding: 4px 12px 20px; font-size: 16px; color: var(--muted); }
 #start { margin: 0 0 18px; }
+.card.quick { display: flex; padding: 16px 14px 14px; overflow-x: auto; scrollbar-width: none; }
+.quick a { flex: 1 0 58px; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--text); text-decoration: none; transition: transform .15s; }
+.quick a:active { transform: scale(.92); }
+.quick .tile { width: 46px; height: 46px; border-radius: 15px; }
 h2 { font-size: 19px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
 button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
@@ -111,6 +115,7 @@ nav svg.i { width: 24px; height: 24px; }
   .bar::after { content: ""; position: absolute; top: 14px; left: 50%; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: var(--ink); }
   main { height: 100%; max-width: none; padding-top: 44px; overflow-y: auto; scrollbar-width: none; }
   nav { position: absolute; bottom: 20px; }
+  .quick a { flex-basis: 50px; }
   #get { display: none; } /* 컴퓨터에는 폰 앱을 못 깔아요 */
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -124,6 +129,7 @@ nav svg.i { width: 24px; height: 24px; }
     <h1 class="big" id="now">불러오는 중이에요</h1>
     <p class="next" id="next"></p>
     <a class="go" id="start" target="_blank" rel="noopener" hidden></a>
+    <section class="card quick" id="quick" hidden></section>
     <section class="card plan">
       <div class="days" id="days"></div>
       <div id="list"></div>
@@ -290,6 +296,11 @@ function drawSchedule() {
   const live = liveAt(itemsOn(now), nowM), start = linkOf(live); // 지금 할 일을 바로 시작하는 단추
   $("start").hidden = !start;
   if (start) { $("start").href = start; $("start").textContent = `${live.open || "링크"} 열기`; }
+
+  // 운동앱이나 강의를 언제든 여는 단추들. 폰에 깔린 앱으로만 여는 일기는 웹에서 빼요
+  const quick = (S.quick || []).map(q => [q.name, S.items.find(it => it.name === q.item)]).filter(([, it]) => linkOf(it));
+  $("quick").hidden = !quick.length;
+  $("quick").innerHTML = quick.map(([name, it]) => `<a href="${esc(linkOf(it))}" target="_blank" rel="noopener"><span class="tile" style="background:${colorOf(it)};color:${inkOn(colorOf(it))}">${icon(it.icon)}</span>${esc(name)}</a>`).join("");
 
   if (picked && picked < today) picked = null;
   const day = picked || today;
