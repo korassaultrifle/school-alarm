@@ -98,11 +98,24 @@ nav a { display: flex; flex-direction: column; align-items: center; justify-cont
 nav a:active { transform: scale(.92); }
 nav a[aria-current] { color: var(--ink); }
 nav svg.i { width: 24px; height: 24px; }
+
+/* 컴퓨터에서는 가운데에 폰 한 대로 보여요. 크기는 창 높이에 맞춰요(fit) */
+.bar { display: none; }
+@media (min-width: 700px) and (pointer: fine) {
+  body { display: grid; place-items: center; height: 100vh; padding: 0; overflow: hidden; background: #dde2e8; }
+  .phone { position: relative; width: 410px; height: 868px; border: 9px solid var(--ink); border-radius: 52px; background: var(--back); overflow: hidden; box-shadow: 0 24px 60px rgba(0, 19, 43, .18); }
+  .bar { position: absolute; z-index: 1; top: 0; left: 0; right: 0; display: block; height: 42px; padding: 11px 26px 0; background: var(--back); font-size: 14px; font-weight: 600; line-height: 20px; color: var(--text); }
+  .bar::after { content: ""; position: absolute; top: 14px; left: 50%; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: var(--ink); }
+  main { height: 100%; max-width: none; padding-top: 44px; overflow-y: auto; scrollbar-width: none; }
+  nav { position: absolute; bottom: 20px; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<main>
+<div class="phone" id="phone">
+<div class="bar" id="clock" aria-hidden="true"></div>
+<main id="main">
   <div id="today">
     <h1 class="big" id="now">불러오는 중이에요</h1>
     <p class="next" id="next"></p>
@@ -140,6 +153,7 @@ nav svg.i { width: 24px; height: 24px; }
   <a href="#today" id="tabToday"></a>
   <a href="#weight" id="tabBody"></a>
 </nav>
+</div>
 
 <script>
 const KO = "일월화수목금토";
@@ -288,6 +302,7 @@ function showTab() {
   $("tabToday").ariaCurrent = weight ? null : "page";
   $("tabBody").ariaCurrent = weight ? "page" : null;
   scrollTo(0, 0);
+  $("main").scrollTo(0, 0);
 }
 addEventListener("hashchange", showTab);
 showTab();
@@ -345,7 +360,7 @@ function drawWeight() {
 
   const kgDays = datesOf(w, "kg");
   $("note").textContent = !kgDays.length
-    ? "아침에 화장실 다녀와서 잰 체중을 넣어 주세요. 체지방과 골격근은 잰 날만 넣으면 돼요. 이 폰 브라우저에만 저장돼요."
+    ? "아침에 화장실 다녀와서 잰 체중을 넣어 주세요. 체지방과 골격근은 잰 날만 넣으면 돼요. 이 브라우저에만 저장돼요."
     : gap.muscle < -.5
       ? `근육이 ${(-gap.muscle).toFixed(1)}kg 줄었어요. 단백질을 더 먹고 근력 운동을 거르지 마세요.`
       : kgDays.length < 2
@@ -372,9 +387,12 @@ $("form").addEventListener("submit", e => {
   drawWeight();
 });
 
+// 컴퓨터에서 이 파일을 바로 누르면(file:) 옆에 있는 시간표를 읽지 못해서, 올려 둔 것을 읽어요
+const HOME = location.protocol === "file:" ? "https://korassaultrifle.github.io/school-alarm/" : "";
+
 async function loadSchedule() {
   try {
-    const res = await fetch("data/schedule.json", { cache: "no-cache" });
+    const res = await fetch(HOME + "data/schedule.json", { cache: "no-cache" });
     if (!res.ok) throw new Error(res.status);
     S = await res.json();
   } catch {
@@ -386,10 +404,18 @@ async function loadSchedule() {
   drawSchedule();
 }
 
+/** 컴퓨터에서 폰 모양을 창 높이에 맞게 키우거나 줄여요 */
+const big = matchMedia("(min-width: 700px) and (pointer: fine)");
+function fit() { $("phone").style.zoom = big.matches ? Math.min(1.5, Math.max(.6, (innerHeight - 56) / 868)) : ""; }
+function tick() { const d = new Date(); $("clock").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+addEventListener("resize", fit);
+fit();
+tick();
+
 drawWeight();
 loadSchedule();
 let minute = new Date().getMinutes();
-setInterval(() => { const m = new Date().getMinutes(); if (m !== minute) { minute = m; drawSchedule(); } }, 1000);
+setInterval(() => { const m = new Date().getMinutes(); if (m !== minute) { minute = m; tick(); drawSchedule(); } }, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadSchedule(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
