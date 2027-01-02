@@ -75,13 +75,17 @@ jobs:
       matrix:
         api: [34, 36]
         part: [day, ignore, galaxy, switch, lunch, move, start, renew, reboot, update, widget]
+        include: # 안드로이드 17은 꼭 봐야 하는 것만
+          - { api: "37.0", part: day }
+          - { api: "37.0", part: renew }
+          - { api: "37.0", part: start }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: school-alarm-phone
       - name: 지금 쓰는 앱 받기 (덮어 깔기 시험용)
-        if: matrix.part == 'update'
+        if: matrix.part == 'update' || matrix.part == 'renew'
         run: curl -fsSL -o old.apk "https://github.com/${{ github.repository }}/releases/download/phone-latest/school-alarm-phone.apk"
       - name: 홈 화면에 추가한 루틴 흉내 내기
         if: matrix.part == 'start'

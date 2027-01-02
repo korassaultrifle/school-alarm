@@ -8,6 +8,7 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:colorAccent">@color/blue</item>
         <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item> <!-- 알람 화면의 버튼이 폰 맨 아래 손잡이에 안 가리게 -->
     </style>
 
     <!-- 아래에서 올라오는 창 -->
@@ -18,6 +19,7 @@
         <item name="android:windowMinWidthMinor">100%</item>
         <item name="android:backgroundDimAmount">0.4</item>
         <item name="android:windowAnimationStyle">@style/SheetMotion</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
     <style name="SheetMotion">

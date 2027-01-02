@@ -40,11 +40,10 @@ object Update {
     private var startedAt: Long? = null
     val busy: Boolean get() = startedAt?.let { SystemClock.elapsedRealtime() - it < 120_000 } == true
 
-    /** 시험할 때만 다른 자리에서 받아요: adb shell settings put global haru_channel phone-test */
-    private fun url(ctx: Context, file: String): String {
-        val channel = runCatching { Settings.Global.getString(ctx.contentResolver, "haru_channel") }.getOrNull()
-        return "$RELEASES/${channel ?: "phone-latest"}/$file"
-    }
+    /** 시험할 때만 쓰는 값. adb shell settings put global haru_channel phone-test면 다른 자리에서 받고, haru_ask 1이면 폰이 물어보고 깔아요 */
+    private fun trial(ctx: Context, name: String): String? = runCatching { Settings.Global.getString(ctx.contentResolver, "haru_$name") }.getOrNull()
+
+    private fun url(ctx: Context, file: String): String = "$RELEASES/${trial(ctx, "channel") ?: "phone-latest"}/$file"
 
     /** 지금 앱의 번호. 만든 시각(1970년부터 분)이라 나중에 만든 게 더 커요 */
     fun mine(ctx: Context): Long = ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
@@ -122,7 +121,9 @@ object Update {
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             params.setAppPackageName(ctx.packageName)
             params.setSize(v.size)
-            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(
+                if (trial(ctx, "ask") == null) PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED else PackageInstaller.SessionParams.USER_ACTION_REQUIRED
+            )
             val installer = ctx.packageManager.packageInstaller
             installer.openSession(installer.createSession(params)).use { session ->
                 session.openWrite("app", 0, v.size).use { to ->

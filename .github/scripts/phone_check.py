@@ -942,6 +942,34 @@ def renew():
     check("전체 탭의 새로고침", tap("전체") and tap("새로고침"), texts())
     shot("65_전체탭")
 
+    # 지금 폰에 깔려 있는 앱(릴리스)에서도 스스로 바뀌는지. 새 앱의 targetSdk가 그 안드로이드의 기준보다 낮으면 조용히 못 바꿔요
+    def again(apk):
+        adb("uninstall", PKG)
+        print(adb("install", apk))
+        set_time("2026-12-30 21:30:00")
+        renewable()
+        ready()
+        check("새 앱이 보임 " + apk, until(lambda: out in texts(), 60), texts())
+        return version()
+
+    used = again("old.apk")
+    wait(15)
+    sh("input keyevent KEYCODE_HOME")
+    check("쓰던 앱도 스스로 바뀜", until(lambda: version() > used, 90), f"{used} {version()}")
+
+    # 조용히 못 바꾸는 폰: 단추를 누르면 폰이 물어보고, 허락하면 바뀌어요
+    sh("settings put global haru_ask 1")
+    used = again("school-alarm-phone.apk")
+    wait(15)
+    sh("input keyevent KEYCODE_HOME")
+    wait(15)
+    check("조용히는 안 바뀜", version() == used, f"{used} {version()}")
+    open_app()
+    check("단추가 남아 있음", until(lambda: "바꾸기" in texts(), 30) and tap("바꾸기"), texts())
+    check("폰이 물어봄", until(lambda: "Update" in texts(), 30), texts())
+    shot("66_폰이물어봄")
+    check("허락하면 바뀜", tap("Update") and until(lambda: version() > used, 90), f"{used} {version()}")
+
 
 def update():
     # 쓰던 앱(릴리스에 올라가 있는 것)에서 낮에 모두 꺼 두고, 새 앱을 덮어 깔고, 열지 않은 채로 다음 날 아침

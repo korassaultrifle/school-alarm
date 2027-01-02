@@ -14,12 +14,12 @@ val ksPath: String? = System.getenv("KEYSTORE_PATH")
 
 android {
     namespace = "io.github.korassaultrifle.schoolalarm"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "io.github.korassaultrifle.schoolalarm"
         minSdk = 30
-        targetSdk = 34
+        targetSdk = 35 // 안드로이드 17은 35부터 스스로 바뀌게 해 줘요. 해마다 하나씩 올라가요
         // 나중에 만든 게 늘 더 커요. NEXT는 스스로 바뀌는지 시험할 때 쓰는 한 버전 높은 앱
         versionCode = (madeAt.toEpochSecond() / 60).toInt() + if (System.getenv("NEXT") != null) 1 else 0
         versionName = madeAt.format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
